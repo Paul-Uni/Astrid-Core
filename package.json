@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "playwright test -c tests",
     "test:install": "playwright install",
-    "core:setup": "node --env-file-if-exists=.env --import tsx scripts/core-setup.ts"
+    "core:setup": "node --env-file-if-exists=.env --import tsx scripts/core-setup.ts",
+    "core:add-user": "node --env-file-if-exists=.env --import tsx scripts/core-add-user.ts",
+    "core:users": "node --env-file-if-exists=.env --import tsx scripts/core-users.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

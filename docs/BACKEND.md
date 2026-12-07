@@ -52,17 +52,17 @@ The cookie (`__Secure-core.session_token`):
 
 Lifetime: **30-minute idle timeout.** Each use of `/core` pushes the expiry 30 min forward (at most once a minute, in `proxy.ts`). While you're on a page, `IdleGuard` (client) pings the server every few minutes if you move the mouse or type, and after 30 min of no activity at all it signs you out and shows `/login`, so private content doesn't stay on screen. Logging back in is quick: on a trusted device it's just the password.
 
-**Why Better Auth (`src/core/server/auth.ts`)?** Hashing, token generation, cookie signing and TOTP are classic places for subtle bugs. Better Auth is a maintained open-source library for exactly that, and it stores everything in *our* database (no third-party login service). What we write ourselves is the readable part: the login flow, the rate limit, the route protection.
+**Why Better Auth (`src/backend/server/auth.ts`)?** Hashing, token generation, cookie signing and TOTP are classic places for subtle bugs. Better Auth is a maintained open-source library for exactly that, and it stores everything in *our* database (no third-party login service). What we write ourselves is the readable part: the login flow, the rate limit, the route protection.
 - *Alternatives:* Auth.js (mostly about "Sign in with Google/GitHub"), Lucia (no longer a library, now a tutorial), fully hand-written (great to learn, risky to run), Cloudflare Access (works, but you'd log in on Cloudflare's page instead of your own lock screen).
 
-**Why no sign-up?** `disableSignUp: true`. Accounts are created on the command line by `npm run core:setup -- <name>`, so there's no registration form to attack.
+**Why no sign-up?** `disableSignUp: true`. Accounts are created on the command line by `npm run core:add-user <name>`, so there's no registration form to attack.
 
-### Password-only, several users (`src/core/server/users.ts`)
+### Password-only, several users (`src/backend/server/users.ts`)
 
 The login has no username field: **the password decides who you are.**
 - Every user has their own salted scrypt hash, as usual. On login the server checks the typed password against **every** user's hash (all of them, no early stop, so the timing doesn't hint at anything). The match tells it which user you are.
 - Cost: one scrypt check per user per login, a few ms each. Fine for a handful of accounts.
-- Passwords must be **unique**. `core:setup` refuses a password that already belongs to someone else. That message only ever appears on your terminal, never on the site.
+- Passwords must be **unique**. `core:add-user` refuses a password that already belongs to someone else. That message only ever appears on your terminal, never on the site.
 - Trade-off: a guessed password can now hit *any* user, so with 5 users guessing is ~5× easier. Covered by the rate limit and the 16-character minimum.
 - Better Auth itself still needs an email per user, so each user gets an internal one (`<name>@users.astridcore.internal`) that's never shown.
 
@@ -70,7 +70,7 @@ The login has no username field: **the password decides who you are.**
 
 ---
 
-## 3. The login flow (`src/app/login/`)
+## 3. The login flow (`src/app/(core)/login/ + src/backend/login/`)
 
 - `LoginForm.tsx` (client): the same boxed field + arrow as before. It calls **server actions**: functions marked `"use server"` that run on the server, but are called like a normal function from the form. Next handles the request behind the scenes and checks the request's `Origin`, which blocks cross-site form posts (CSRF).
 - `actions.ts` (server):
@@ -88,7 +88,7 @@ The login has no username field: **the password decides who you are.**
 - Every 30 seconds, both sides compute `HMAC(secret, current 30s window)` → a 6-digit code. Same secret + same time = same code. No network needed.
 - So logging in needs something you **know** (password) and something you **have** (the phone).
 
-Setup lives in **Core → Security** (`src/app/core/security/`): confirm password → scan QR → enter one code to prove the app works → 2FA is on. You also get 10 **backup codes** (one use each) in case the phone is lost: type one into the "Enter Code" box instead of the 6 digits. "Download as .md" saves them as a Markdown checklist (built in the browser, the codes aren't sent again). Put them in your password manager.
+Setup lives in **Core → Security** (`src/app/(core)/core/security/`): confirm password → scan QR → enter one code to prove the app works → 2FA is on. You also get 10 **backup codes** (one use each) in case the phone is lost: type one into the "Enter Code" box instead of the 6 digits. "Download as .md" saves them as a Markdown checklist (built in the browser, the codes aren't sent again). Put them in your password manager.
 
 After the password step, Better Auth sets a short-lived (10 min) cookie that only allows the code step. Without a valid code, `/core` stays closed (tested).
 
@@ -96,7 +96,7 @@ After the password step, Better Auth sets a short-lived (10 min) cookie that onl
 
 ---
 
-## 5. Rate limit (`src/core/server/rateLimit.ts`)
+## 5. Rate limit (`src/backend/server/rateLimit.ts`)
 
 - Per IP: 5 failures in 15 min → that IP waits.
 - Global: 30 failures in 15 min from anywhere → the login pauses for everyone (so a botnet with many IPs can't brute-force the one account).
@@ -111,13 +111,13 @@ After the password step, Better Auth sets a short-lived (10 min) cookie that onl
 | | Where | What it checks | Why |
 | --- | --- | --- | --- |
 | Lock 1 | `src/proxy.ts` (Next 16's new name for `middleware.ts`) | No cookie → `/login`. Cookie → look the session up; expired → `/login`; valid → extend it (idle timeout) | Runs before any page code, and it's the one place that may refresh the cookie |
-| Lock 2 | `requireSession()` in `src/core/server/session.ts` | Is the session **valid** in the database? | The real check. Called by the `/core` layout, every page and every action |
+| Lock 2 | `requireSession()` in `src/backend/server/session.ts` | Is the session **valid** in the database? | The real check. Called by the `/core` layout, every page and every action |
 
 Why both, and why each page too? In the App Router, layout and page render **in parallel**, so a check only in the layout doesn't stop the page's code from running. And proxy matchers are easy to get wrong (a new route outside `/core`, a typo). Rule of thumb: **check where the data is read.** Pages read the session without refreshing it, because pages can't set cookies; refreshing happens in the proxy and in server actions.
 
 ---
 
-## 7. The sidebar and who sees what (`src/core/modules.ts`)
+## 7. The sidebar and who sees what (`src/backend/modules.ts`)
 
 The sidebar is data, not hand-written markup:
 
@@ -128,22 +128,25 @@ The sidebar is data, not hand-written markup:
 ```
 
 - A **group** = one expandable section (base-ui `Collapsible`: handles `aria-expanded`, keyboard and the height animation). A group only shows if the user may see at least one of its items.
-- An **item** with `href` = a page under `src/app/core/...`. An item with `planned: true` shows as a dimmed "soon" slot.
+- An **item** with `href` = a page under `src/app/(core)/core/...`. An item with `planned: true` shows as a dimmed "soon" slot.
 - **`allow`** = who may see the item: a role (`"admin"`, `"member"`) or a user name (`"kitty"`). **No `allow` = admins only**, so a new page is private until you open it up. Admins always see everything.
 
 **Roles:** every user has one, stored in the `user` table (`role` column). New users are `member`.
 
 ```bash
-npm run core:setup -- paul --role admin     # make paul an admin (asks if you want a new password; Enter keeps it)
-npm run core:setup -- kitty                 # new user, member by default
-npm run core:setup                          # list users and roles
+npm run core:add-user paul admin    # new admin, or make an existing user admin (Enter keeps the password)
+npm run core:add-user kitty         # new member (or: new password for kitty)
+npm run core:users                  # list users, roles, 2FA status
+npm run core:setup                  # only create/update the database tables
 ```
+
+Why no dashes (`--role`)? npm reads options that start with `-` itself before the script sees them, so plain words are passed through more reliably.
 
 The role can only be changed from the command line, never from the browser (`input: false` in auth.ts).
 
 **Two checks again:** the layout only *shows* the links you may use (`groupsFor`). The real check is `requireAccess("/core/...")` at the top of every page: no access → **404**, the same answer as for a page that doesn't exist, so a member can't even tell which admin pages exist.
 
-**To add a project:** add an item with `href: "/core/<name>"` and an `allow` list, create `src/app/core/<name>/page.tsx`, and start it with `await requireAccess("/core/<name>")`.
+**To add a project:** add an item with `href: "/core/<name>"` and an `allow` list, create `src/app/(core)/core/<name>/page.tsx`, and start it with `await requireAccess("/core/<name>")`.
 
 ---
 
@@ -194,7 +197,7 @@ Commands:
 
 ```bash
 docker compose run --rm setup                                    # database tables + list users
-docker compose run --rm setup npm run core:setup -- paul         # add user paul / new password
+docker compose run --rm setup npm run core:add-user paul admin   # add user paul / new password
 docker compose -f compose.yaml -f compose.local.yaml up --build  # local test: http://localhost:3000
 docker compose --profile tunnel up -d                            # on the Pi: web + tunnel
 docker compose logs -f web                                       # watch logs

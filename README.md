@@ -47,14 +47,14 @@ npm run test       # Playwright (first run: npm run test:install)
 
 ```bash
 cp .env.example .env          # then fill in BETTER_AUTH_SECRET
-npm run core:setup -- paul --role admin   # creates the database and admin user "paul" (asks for a password)
+npm run core:add-user paul admin   # creates the database and admin user "paul" (asks for a password)
 npm run dev                   # log in at http://localhost:3000/login
 ```
 
 ### With Docker (like on the Pi)
 
 ```bash
-docker compose run --rm setup npm run core:setup -- paul --role admin  # once: database + user
+docker compose run --rm setup npm run core:add-user paul admin  # once: database + user
 docker compose -f compose.yaml -f compose.local.yaml up --build  # http://localhost:3000
 ```
 
@@ -64,17 +64,20 @@ How all of this works, and why it's built this way: [`docs/BACKEND.md`](docs/BAC
 
 ```
 src/
-  app/        layout, page, global styles, panel power-on; login/ and core/ (private area)
-  core/       private side: auth + session checks (server/), sidebar registry (modules.ts), UI
-  sections/   one file per station (00 Entry … 05 Contact); the page text lives here
-  scene/      the WebGL stage: stream, sky, skyline, dust, emitter floor, camera
-  chrome/     nav, orbit rail, HUD, tethers
-  ui/         panels, buttons, chips and other building blocks
-  store/      scroll and core state
-  hooks/      scroll progress and reduced-motion hooks
-  tokens/     station data shared by page and scene
-  proxy.ts    first gate in front of /core (redirects without a session cookie)
-scripts/      core-setup.ts: database + users
+  app/                  routes only (Next.js needs them here); (public) and (core) are route groups, not part of the URL
+    (public)/           /            the scroll page
+    (core)/             /login, /core/*
+    layout.tsx, globals.css          shared by both sides
+  frontend/             the public site
+    sections/           one file per station (00 Entry … 05 Contact); the page text lives here
+    scene/              the WebGL stage: stream, sky, skyline, dust, emitter floor, camera
+    chrome/             nav, orbit rail, HUD, tethers
+    ui/                 panels, buttons, chips and other building blocks (also used by the login)
+    effects/            panel power-on, chromatic filters, scroll driver
+    store/ hooks/ tokens/  scroll + core state, hooks, station data
+  backend/              the private side: login, sessions, roles, /core UI (see src/backend/README.md)
+  proxy.ts              first gate in front of /core
+scripts/      core:setup (database), core:add-user, core:users
 materials/    the site's look as plain CSS/HTML for other projects (Blazor etc.), see materials/README.md
 public/       icons and static images served as-is
 tests/        Playwright specs and playwright.config.ts
