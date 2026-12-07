@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { CORE_GROUPS, type CoreGroup } from "@/core/modules";
 
 /**
  * /core sidebar: one collapsible section per group in modules.ts.
- * The section holding the current page starts open; the rest start closed.
+ * The section holding the current page starts open (and opens when you navigate
+ * into it); the rest start closed.
  * base-ui Collapsible handles aria-expanded / aria-controls and the height var.
  */
 export function Sidebar({ signOut }: { signOut: React.ReactNode }) {
@@ -36,8 +38,17 @@ export function Sidebar({ signOut }: { signOut: React.ReactNode }) {
 
 function Group({ group, pathname }: { group: CoreGroup; pathname: string }) {
   const holdsCurrent = group.items.some((i) => i.href === pathname);
+  // Controlled: you open/close sections freely, and navigating into a closed
+  // section opens it. (Adjusting state during render when the input changes
+  // is React's recommended alternative to an effect for this.)
+  const [open, setOpen] = useState(holdsCurrent);
+  const [prevHolds, setPrevHolds] = useState(holdsCurrent);
+  if (holdsCurrent !== prevHolds) {
+    setPrevHolds(holdsCurrent);
+    if (holdsCurrent) setOpen(true);
+  }
   return (
-    <Collapsible.Root defaultOpen={holdsCurrent} className="mb-1">
+    <Collapsible.Root open={open} onOpenChange={setOpen} className="mb-1">
       <Collapsible.Trigger className="group flex h-11 w-full items-center justify-between px-3 font-mono text-mono-label uppercase text-ice/80 transition-colors duration-[var(--dur-hover)] hover:text-vex-cyan">
         {group.label}
         <span

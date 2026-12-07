@@ -53,20 +53,27 @@ export async function submitPassword(_: LoginState, form: FormData): Promise<Log
   redirect("/core");
 }
 
-/** Step 2: the 6-digit code from the authenticator app. */
+/**
+ * Step 2: the 6-digit code from the authenticator app, or one of the backup
+ * codes (format xxxxx-xxxxx) if the phone is gone. A backup code works once.
+ */
 export async function submitCode(_: LoginState, form: FormData): Promise<LoginState> {
   const ip = await clientIp();
   const wait = retryAfter(ip);
   if (wait) return { step: "code", error: lockedOut(wait) };
 
-  const code = String(form.get("code") ?? "").replace(/\s/g, "");
-  if (!/^\d{6}$/.test(code)) return { step: "code", error: "Enter the 6-digit code." };
+  const code = String(form.get("code") ?? "").trim();
+  const totp = code.replace(/\s/g, "");
+  const isTotp = /^\d{6}$/.test(totp);
+  const isBackup = /^[A-Za-z0-9]{5}-[A-Za-z0-9]{5}$/.test(code);
+  if (!isTotp && !isBackup) return { step: "code", error: "Enter the 6-digit code or a backup code." };
 
+  // "Trust this device": Better Auth sets a signed cookie, and for 30 days
+  // the password alone is enough on this browser.
+  const trustDevice = form.get("trust") === "on";
   try {
-    // "Trust this device": Better Auth sets a signed cookie, and for 30 days
-    // the password alone is enough on this browser.
-    const trustDevice = form.get("trust") === "on";
-    await auth.api.verifyTOTP({ body: { code, trustDevice }, headers: await headers() });
+    if (isTotp) await auth.api.verifyTOTP({ body: { code: totp, trustDevice }, headers: await headers() });
+    else await auth.api.verifyBackupCode({ body: { code, trustDevice }, headers: await headers() });
   } catch {
     recordFailure(ip);
     return { step: "code", error: DENIED };

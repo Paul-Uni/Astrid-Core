@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requireSession } from "@/core/server/session";
+import { IdleGuard } from "@/core/ui/IdleGuard";
 import { Sidebar } from "@/core/ui/Sidebar";
 import { signOut } from "./actions";
 
@@ -13,6 +14,7 @@ export default async function CoreLayout({ children }: { children: React.ReactNo
   await requireSession();
   return (
     <div className="min-h-dvh bg-core-void">
+      <IdleGuard />
       <Sidebar
         signOut={
           <form action={signOut}>

@@ -35,8 +35,11 @@ export const auth = betterAuth({
     minPasswordLength: 16,
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 7, // 7 days
-    updateAge: 60 * 60 * 24, // slide the expiry at most once a day
+    // Idle timeout: a session dies 30 min after its last use. Every request to
+    // /core (and the activity ping from IdleGuard) pushes the expiry forward,
+    // at most once a minute. Logging in again is quick: trusted devices skip 2FA.
+    expiresIn: 60 * 30,
+    updateAge: 60,
   },
   advanced: {
     cookiePrefix: "core",

@@ -50,7 +50,7 @@ The cookie (`__Secure-core.session_token`):
 | `SameSite=Lax` | Other sites can't make your browser send it with form posts/background requests. `Lax` still sends it when you click a normal link to the site |
 | `__Secure-` prefix | The browser refuses the cookie unless it's set over HTTPS with `Secure` |
 
-Lifetime: 7 days, extended at most once per day while you use it.
+Lifetime: **30-minute idle timeout.** Each use of `/core` pushes the expiry 30 min forward (at most once a minute, in `proxy.ts`). While you're on a page, `IdleGuard` (client) pings the server every few minutes if you move the mouse or type, and after 30 min of no activity at all it signs you out and shows `/login`, so private content doesn't stay on screen. Logging back in is quick: on a trusted device it's just the password.
 
 **Why Better Auth (`src/core/server/auth.ts`)?** Hashing, token generation, cookie signing and TOTP are classic places for subtle bugs. Better Auth is a maintained open-source library for exactly that, and it stores everything in *our* database (no third-party login service). What we write ourselves is the readable part: the login flow, the rate limit, the route protection.
 - *Alternatives:* Auth.js (mostly about "Sign in with Google/GitHub"), Lucia (no longer a library, now a tutorial), fully hand-written (great to learn, risky to run), Cloudflare Access (works, but you'd log in on Cloudflare's page instead of your own lock screen).
@@ -88,7 +88,7 @@ The login has no username field: **the password decides who you are.**
 - Every 30 seconds, both sides compute `HMAC(secret, current 30s window)` → a 6-digit code. Same secret + same time = same code. No network needed.
 - So logging in needs something you **know** (password) and something you **have** (the phone).
 
-Setup lives in **Core → Security** (`src/app/core/security/`): confirm password → scan QR → enter one code to prove the app works → 2FA is on. You also get 10 **backup codes** (one use each) in case the phone is lost. Put them in your password manager.
+Setup lives in **Core → Security** (`src/app/core/security/`): confirm password → scan QR → enter one code to prove the app works → 2FA is on. You also get 10 **backup codes** (one use each) in case the phone is lost: type one into the "Enter Code" box instead of the 6 digits. "Download as .md" saves them as a Markdown checklist (built in the browser, the codes aren't sent again). Put them in your password manager.
 
 After the password step, Better Auth sets a short-lived (10 min) cookie that only allows the code step. Without a valid code, `/core` stays closed (tested).
 
@@ -110,10 +110,10 @@ After the password step, Better Auth sets a short-lived (10 min) cookie that onl
 
 | | Where | What it checks | Why |
 | --- | --- | --- | --- |
-| Lock 1 | `src/proxy.ts` (Next 16's new name for `middleware.ts`) | Does a session cookie **exist**? If not → redirect to `/login` | Fast, runs before any page code |
+| Lock 1 | `src/proxy.ts` (Next 16's new name for `middleware.ts`) | No cookie → `/login`. Cookie → look the session up; expired → `/login`; valid → extend it (idle timeout) | Runs before any page code, and it's the one place that may refresh the cookie |
 | Lock 2 | `requireSession()` in `src/core/server/session.ts` | Is the session **valid** in the database? | The real check. Called by the `/core` layout, every page and every action |
 
-Why both, and why each page too? In the App Router, layout and page render **in parallel**, so a check only in the layout doesn't stop the page's code from running. And a cookie can be forged in shape (lock 1 passes) but not in content (lock 2 fails). Rule of thumb: **check where the data is read.**
+Why both, and why each page too? In the App Router, layout and page render **in parallel**, so a check only in the layout doesn't stop the page's code from running. And proxy matchers are easy to get wrong (a new route outside `/core`, a typo). Rule of thumb: **check where the data is read.** Pages read the session without refreshing it, because pages can't set cookies; refreshing happens in the proxy and in server actions.
 
 ---
 

@@ -6,6 +6,16 @@ import QRCode from "qrcode";
 import { auth } from "@/core/server/auth";
 import { requireSession } from "@/core/server/session";
 
+/**
+ * Activity ping from IdleGuard: reading the session in a server action may
+ * refresh it (and its cookie), which pushes the idle timeout forward.
+ * Returns false once the session is gone.
+ */
+export async function keepAlive() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  return Boolean(session);
+}
+
 export async function signOut() {
   await auth.api.signOut({ headers: await headers() });
   redirect("/login");

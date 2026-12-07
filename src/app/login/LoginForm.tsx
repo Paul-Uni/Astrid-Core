@@ -39,22 +39,24 @@ export function LoginForm() {
             key="code"
             id="code"
             name="code"
-            inputMode="numeric"
             autoComplete="one-time-code"
-            pattern="[0-9 ]{6,7}"
             placeholder="Enter Code"
             autoFocus
             required
             aria-describedby={error ? "login-error" : undefined}
             className={FIELD}
           />
-          <label className="flex items-center gap-2.5 self-start font-mono text-mono-data text-ice/80">
-            <input
-              type="checkbox"
-              name="trust"
-              defaultChecked
-              className="size-4 appearance-none border border-vex-cyan/60 bg-void/55 checked:bg-vex-cyan/80 focus-visible:outline-2 focus-visible:outline-offset-2"
-            />
+          <label className="flex cursor-pointer items-center gap-2.5 self-start font-mono text-mono-data text-ice/80">
+            {/* Real checkbox stays in the DOM (keyboard + screen readers), visually replaced by the box. */}
+            <input type="checkbox" name="trust" defaultChecked className="peer sr-only" />
+            <span
+              aria-hidden
+              className="grid size-4 place-items-center border border-magenta-core/70 bg-void/55 text-magenta-core transition-colors duration-[var(--dur-hover)] peer-checked:border-magenta-core peer-checked:[&>svg]:opacity-100 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ice"
+            >
+              <svg viewBox="0 0 10 10" className="size-2.5 opacity-0 transition-opacity duration-[var(--dur-hover)]">
+                <path d="M1 1 L9 9 M9 1 L1 9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="square" />
+              </svg>
+            </span>
             trust this device for 30 days
           </label>
         </>

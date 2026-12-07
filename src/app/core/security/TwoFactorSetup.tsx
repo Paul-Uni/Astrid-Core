@@ -8,6 +8,29 @@ const FIELD =
 const BUTTON =
   "h-11 border border-vex-cyan/60 px-5 font-mono text-mono-label uppercase text-vex-cyan transition-colors duration-[var(--dur-hover)] hover:border-vex-cyan hover:bg-vex-cyan/10 disabled:opacity-50";
 
+/**
+ * Saves the backup codes as a Markdown file. Built in the browser (Blob), so the
+ * codes never travel to the server a second time.
+ */
+function downloadCodes(codes: string[]) {
+  const date = new Date().toISOString().slice(0, 10);
+  const md = [
+    "# Astrid-Core backup codes",
+    "",
+    `Created ${date}. Each code works once, instead of the authenticator code.`,
+    "Keep this file somewhere safe (password manager), not next to your password.",
+    "",
+    ...codes.map((c) => `- [ ] \`${c}\``),
+    "",
+  ].join("\n");
+  const url = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `astrid-core-backup-codes-${date}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 /** Two steps: password → scan the QR code and confirm with one code. */
 export function TwoFactorSetup() {
   const [state, action, pending] = useActionState<TwoFactorState, FormData>(twoFactorSetup, {
@@ -41,6 +64,9 @@ export function TwoFactorSetup() {
               <li key={c}>{c}</li>
             ))}
           </ul>
+          <button type="button" onClick={() => downloadCodes(scan.backupCodes)} className={`${BUTTON} mt-3`}>
+            Download as .md
+          </button>
         </div>
         <form action={action} className="flex flex-col gap-3">
           <label htmlFor="code" className="font-mono text-mono-label uppercase text-ice/70">

@@ -4,8 +4,14 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "./auth";
 
-/** Current session or null. Cached per request, so layout + page share one DB read. */
-export const getSession = cache(async () => auth.api.getSession({ headers: await headers() }));
+/**
+ * Current session or null. Cached per request, so layout + page share one DB read.
+ * Read-only: pages can't set cookies, so extending the session (idle timeout)
+ * happens in proxy.ts and in keepAlive() instead.
+ */
+export const getSession = cache(async () =>
+  auth.api.getSession({ headers: await headers(), query: { disableRefresh: true } }),
+);
 
 /**
  * The real gate. Every /core layout, page and server action calls this
