@@ -5,7 +5,7 @@ Personal site on my own domain (astridcore.dev, Cloudflare), self-hosted.
 - **Public side:** CV as a website. One scroll page down a data stream with six stations (00 Entry → 05 Contact), links (GitHub, LinkedIn, Discord) and three projects.
 - **Login gate:** `/login` is a stand-in ("Enter Password" box + arrow button, does nothing). Every LOGIN / Enter Core link points there.
 - **Private side (later):** chat with my local agent Astrid, later access to my file system. Nothing private is served before a real server-side login.
-- `PRODUCT.md` (users, purpose, facts) and `DESIGN.md` (tokens, components, specs) are the source of truth. Read both before UI work and keep DESIGN.md current with every visual change.
+- `docs/PRODUCT.md` (users, purpose, facts) and `docs/DESIGN.md` (tokens, components, specs) are the source of truth. Read both before UI work and keep DESIGN.md current with every visual change.
 - Figma: https://www.figma.com/design/nDASzxVT0RalUB1S45Oq43
   - Desktop: hero `2:3`, stream `14:21`, scroll map `14:1945`.
   - Mobile page `101:2`: m00 `102:304`, m01 `103:350`, m02 `104:394`, m03 `105:458`, m04 `106:516`, m05 `107:560`, menu `107:832`.
@@ -27,7 +27,7 @@ Next.js 16 (Turbopack), React 19, TypeScript, Tailwind 4, React Three Fiber stag
 - Phones (< 768px) use `mobilePlacement()` / the `m` prop on GlassPanel instead of the desktop absolute layout.
 
 ## Hard rules
-- Colors, sizes, spacing and durations come from the tokens in `globals.css` / DESIGN.md. Add a token rather than hardcoding a value.
+- Colors, sizes, spacing and durations come from the tokens in `globals.css` / `docs/DESIGN.md`. Add a token rather than hardcoding a value.
 - Magenta is reserved for the way into the core (LOGIN, Enter Core, the login arrow). Public actions use cyan.
 - Buttons: Button/Core `outline` (magenta frame, 200ms fade to translucent Enter Core pink on hover/focus) for LOGIN and Enter Core; `compact` for the nav. Button/Ghost (cyan) for public actions.
 - Respect `prefers-reduced-motion`. Motion only where it helps; use the animate / review-animations skills for it.
@@ -45,7 +45,7 @@ Next.js 16 (Turbopack), React 19, TypeScript, Tailwind 4, React Three Fiber stag
 4. Look at the screenshots before reporting. `npx tsc --noEmit` and `npx eslint src` must show 0 errors.
 
 ## Impeccable
-- The full Impeccable loop is **paused** (see DESIGN.md "Workflow status"). Don't run `/impeccable` commands or treat their findings as blocking on your own.
+- The full Impeccable loop is **paused** (see `docs/DESIGN.md` "Workflow status"). Don't run `/impeccable` commands or treat their findings as blocking on your own.
 - When I ask for it ("run the loop once", "critique"), run that one command properly (both assessments as sub-agents, detector included), then go back to normal work.
 - One design rule set only: Impeccable plus the Emil Kowalski skills. Don't install other general design-rule skills.
 

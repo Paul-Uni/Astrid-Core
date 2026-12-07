@@ -21,7 +21,7 @@ My personal site and CV, built as one scroll down a data stream. The camera desc
 - **Panels power on like an old CRT** the first time they scroll into view, and thin circuit traces tie them to the beam.
 - **Reduced motion is respected.** With `prefers-reduced-motion`, the stream is a still image and the panels simply appear.
 
-The design lives in Figma. [`DESIGN.md`](DESIGN.md) holds the tokens and specs, and [`PRODUCT.md`](PRODUCT.md) covers who the site is for and what it has to do.
+The design lives in Figma. [`docs/DESIGN.md`](docs/DESIGN.md) holds the tokens and specs, and [`docs/PRODUCT.md`](docs/PRODUCT.md) covers who the site is for and what it has to do.
 
 ## Run it locally
 
@@ -51,9 +51,27 @@ src/
   chrome/     nav, orbit rail, HUD, tethers
   ui/         panels, buttons, chips and other building blocks
   store/      scroll and core state
-tests/        Playwright specs
-docs/         Figma reference frames and the README screenshot
+  hooks/      scroll progress and reduced-motion hooks
+  tokens/     station data shared by page and scene
+public/       icons and static images served as-is
+tests/        Playwright specs and playwright.config.ts
+docs/         DESIGN.md, PRODUCT.md, HOSTING.md and the README screenshot
 ```
+
+### What's in the root
+
+Everything left at the top level is there because a tool only looks for it there.
+
+| File | What it's for |
+| --- | --- |
+| `package.json`, `package-lock.json` | Dependencies and npm scripts |
+| `next.config.ts` | Next.js: static export to `./out` |
+| `tsconfig.json` | TypeScript |
+| `eslint.config.mjs` | ESLint |
+| `postcss.config.mjs` | Tailwind CSS via PostCSS |
+| `wrangler.jsonc` | Cloudflare deploy of `./out` |
+| `CLAUDE.md`, `AGENTS.md` | Instructions for coding agents (`next dev` rewrites AGENTS.md) |
+| `.agents/`, `.claude/`, `.impeccable/` | Agent skills and the Impeccable design-review snapshots |
 
 ## Related
 
