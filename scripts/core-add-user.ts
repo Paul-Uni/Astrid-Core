@@ -9,12 +9,12 @@
  * Docker: docker compose run --rm setup npm run core:add-user paul admin
  *
  * The login is password-only: the password decides who you are
- * (src/backend/server/users.ts). So every password must be unique; this script
+ * (src/core/server/users.ts). So every password must be unique; this script
  * refuses one that already belongs to someone else. Passwords are typed in,
  * never stored in a file.
  */
-import { auth } from "../src/backend/server/auth";
-import { MIN_PASSWORD, findUserIdByPassword, internalEmail } from "../src/backend/server/users";
+import { auth } from "../src/core/server/auth";
+import { MIN_PASSWORD, findUserIdByPassword, internalEmail } from "../src/core/server/users";
 import { askHidden, migrate, run } from "./lib";
 
 const ROLES = ["admin", "member"] as const;

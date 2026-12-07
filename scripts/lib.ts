@@ -1,7 +1,7 @@
 /** Shared helpers for the core:* scripts. */
 import { createInterface } from "node:readline";
 import { getMigrations } from "better-auth/db/migration";
-import { auth } from "../src/backend/server/auth";
+import { auth } from "../src/core/server/auth";
 
 /** Create missing tables/columns. Safe to run any number of times. */
 export async function migrate() {

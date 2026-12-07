@@ -58,7 +58,7 @@ docker compose run --rm setup npm run core:add-user paul admin  # once: database
 docker compose -f compose.yaml -f compose.local.yaml up --build  # http://localhost:3000
 ```
 
-How all of this works, and why it's built this way: [`docs/BACKEND.md`](docs/BACKEND.md).
+How all of this works, and why it's built this way: [`docs/CORE.md`](docs/CORE.md).
 
 ## Project layout
 
@@ -68,20 +68,20 @@ src/
     (public)/           /            the scroll page
     (core)/             /login, /core/*
     layout.tsx, globals.css          shared by both sides
-  frontend/             the public site
+  public/               the public site
     sections/           one file per station (00 Entry … 05 Contact); the page text lives here
     scene/              the WebGL stage: stream, sky, skyline, dust, emitter floor, camera
     chrome/             nav, orbit rail, HUD, tethers
     ui/                 panels, buttons, chips and other building blocks (also used by the login)
     effects/            panel power-on, chromatic filters, scroll driver
     store/ hooks/ tokens/  scroll + core state, hooks, station data
-  backend/              the private side: login, sessions, roles, /core UI (see src/backend/README.md)
+  core/                 the private side: login, sessions, roles, /core UI (see src/core/README.md)
   proxy.ts              first gate in front of /core
 scripts/      core:setup (database), core:add-user, core:users
 materials/    the site's look as plain CSS/HTML for other projects (Blazor etc.), see materials/README.md
-public/       icons and static images served as-is
+public/       icons and static images served as-is (Next.js needs this name; not the same as src/public)
 tests/        Playwright specs and playwright.config.ts
-docs/         DESIGN.md, PRODUCT.md, HOSTING.md, BACKEND.md and the README screenshot
+docs/         DESIGN.md, PRODUCT.md, HOSTING.md, CORE.md and the README screenshot
 ```
 
 ### What's in the root

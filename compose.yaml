@@ -4,7 +4,7 @@
 #   docker compose --profile tunnel up -d      web + Cloudflare Tunnel (on the Pi)
 #   docker compose run --rm setup              create tables / set the owner password
 #
-# Local test on your PC: add compose.local.yaml (opens localhost:3000), see docs/BACKEND.md.
+# Local test on your PC: add compose.local.yaml (opens localhost:3000), see docs/CORE.md.
 
 services:
   web:

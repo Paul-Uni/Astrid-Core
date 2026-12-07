@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSession } from "@/backend/server/session";
-import { LoginStageLoader } from "@/frontend/scene/StageLoader";
-import { LoginForm } from "@/backend/login/LoginForm";
+import { getSession } from "@/core/server/session";
+import { LoginStageLoader } from "@/public/scene/StageLoader";
+import { LoginForm } from "@/core/login/LoginForm";
 
 export const metadata: Metadata = {
   title: "Enter Core — Astrid-Core",

@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   // Standalone server: `next build` writes a self-contained Node server to
   // .next/standalone (only the node_modules it needs). That's what runs in the
   // Docker image on the Pi. A server is required for the login: the session
-  // check has to happen before any /core page leaves the machine (docs/BACKEND.md).
+  // check has to happen before any /core page leaves the machine (docs/CORE.md).
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,

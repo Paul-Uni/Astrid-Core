@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { groupsFor } from "@/backend/modules";
-import { requireSession } from "@/backend/server/session";
-import { IdleGuard } from "@/backend/ui/IdleGuard";
-import { Sidebar } from "@/backend/ui/Sidebar";
-import { signOut } from "@/backend/core/actions";
+import { groupsFor } from "@/core/modules";
+import { requireSession } from "@/core/server/session";
+import { IdleGuard } from "@/core/ui/IdleGuard";
+import { Sidebar } from "@/core/ui/Sidebar";
+import { signOut } from "@/core/actions";
 
 export const metadata: Metadata = {
   title: "Core — Astrid-Core",

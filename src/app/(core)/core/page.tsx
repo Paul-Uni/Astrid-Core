@@ -1,5 +1,5 @@
-import { requireAccess } from "@/backend/server/session";
-import { CorePanel, Rows } from "@/backend/ui/CorePanel";
+import { requireAccess } from "@/core/server/session";
+import { CorePanel, Rows } from "@/core/ui/CorePanel";
 import Link from "next/link";
 
 const fmt = (d: Date) =>

@@ -1,16 +1,16 @@
-import { Nav } from "@/frontend/chrome/Nav";
-import { OrbitRail } from "@/frontend/chrome/OrbitRail";
-import { Hud } from "@/frontend/chrome/Hud";
-import { Station00Entry } from "@/frontend/sections/Station00Entry";
-import { Station01About } from "@/frontend/sections/Station01About";
-import { Station02Skills } from "@/frontend/sections/Station02Skills";
-import { Station03Projects } from "@/frontend/sections/Station03Projects";
-import { Station04Background } from "@/frontend/sections/Station04Background";
-import { Station05Contact } from "@/frontend/sections/Station05Contact";
-import { ScrollProgressDriver } from "@/frontend/effects/ScrollProgressDriver";
-import { PanelPowerOn } from "@/frontend/effects/PanelPowerOn";
-import { StageLoader } from "@/frontend/scene/StageLoader";
-import { Tethers } from "@/frontend/chrome/Tethers";
+import { Nav } from "@/public/chrome/Nav";
+import { OrbitRail } from "@/public/chrome/OrbitRail";
+import { Hud } from "@/public/chrome/Hud";
+import { Station00Entry } from "@/public/sections/Station00Entry";
+import { Station01About } from "@/public/sections/Station01About";
+import { Station02Skills } from "@/public/sections/Station02Skills";
+import { Station03Projects } from "@/public/sections/Station03Projects";
+import { Station04Background } from "@/public/sections/Station04Background";
+import { Station05Contact } from "@/public/sections/Station05Contact";
+import { ScrollProgressDriver } from "@/public/effects/ScrollProgressDriver";
+import { PanelPowerOn } from "@/public/effects/PanelPowerOn";
+import { StageLoader } from "@/public/scene/StageLoader";
+import { Tethers } from "@/public/chrome/Tethers";
 
 export default function Home() {
   return (

@@ -1,6 +1,6 @@
-import { requireAccess } from "@/backend/server/session";
-import { CorePanel } from "@/backend/ui/CorePanel";
-import { TwoFactorSetup } from "@/backend/ui/TwoFactorSetup";
+import { requireAccess } from "@/core/server/session";
+import { CorePanel } from "@/core/ui/CorePanel";
+import { TwoFactorSetup } from "@/core/ui/TwoFactorSetup";
 
 export default async function SecurityPage() {
   const { user } = await requireAccess("/core/security");

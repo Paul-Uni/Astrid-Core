@@ -1,6 +1,6 @@
 import os from "node:os";
-import { requireAccess } from "@/backend/server/session";
-import { CorePanel, Rows } from "@/backend/ui/CorePanel";
+import { requireAccess } from "@/core/server/session";
+import { CorePanel, Rows } from "@/core/ui/CorePanel";
 
 function duration(seconds: number) {
   const d = Math.floor(seconds / 86400);

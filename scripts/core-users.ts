@@ -4,7 +4,7 @@
  * Lists all users with their role and whether 2FA is on. Never shows passwords
  * (they're only stored as hashes anyway).
  */
-import { auth } from "../src/backend/server/auth";
+import { auth } from "../src/core/server/auth";
 import { migrate, run } from "./lib";
 
 run(async () => {

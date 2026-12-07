@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # astridcore.dev — one image for the website + private side.
-# Built for linux/amd64 (your PC) and linux/arm64 (the Pi). See docs/BACKEND.md.
+# Built for linux/amd64 (your PC) and linux/arm64 (the Pi). See docs/CORE.md.
 
 # 1) deps: install exactly what package-lock.json says.
 FROM node:22-bookworm-slim AS deps
