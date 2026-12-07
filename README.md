@@ -47,7 +47,7 @@ npm run test       # Playwright (first run: npm run test:install)
 
 ```bash
 cp .env.example .env          # then fill in BETTER_AUTH_SECRET
-npm run core:setup -- paul    # creates the database and user "paul" (asks for a password)
+npm run core:setup -- paul --role admin   # creates the database and admin user "paul" (asks for a password)
 npm run dev                   # log in at http://localhost:3000/login
 ```
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { groupsFor } from "@/core/modules";
 import { requireSession } from "@/core/server/session";
 import { IdleGuard } from "@/core/ui/IdleGuard";
 import { Sidebar } from "@/core/ui/Sidebar";
@@ -11,11 +12,12 @@ export const metadata: Metadata = {
 
 /** Private shell. Nothing below renders without a valid session. */
 export default async function CoreLayout({ children }: { children: React.ReactNode }) {
-  await requireSession();
+  const { user } = await requireSession();
   return (
     <div className="min-h-dvh bg-core-void">
       <IdleGuard />
       <Sidebar
+        groups={groupsFor(user)}
         signOut={
           <form action={signOut}>
             <button

@@ -1,9 +1,9 @@
-import { requireSession } from "@/core/server/session";
+import { requireAccess } from "@/core/server/session";
 import { CorePanel } from "@/core/ui/CorePanel";
 import { TwoFactorSetup } from "./TwoFactorSetup";
 
 export default async function SecurityPage() {
-  const { user } = await requireSession();
+  const { user } = await requireAccess("/core/security");
   const enabled = Boolean((user as { twoFactorEnabled?: boolean }).twoFactorEnabled);
   return (
     <div className="flex max-w-3xl flex-col gap-8">

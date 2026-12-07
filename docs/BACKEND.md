@@ -117,24 +117,39 @@ Why both, and why each page too? In the App Router, layout and page render **in 
 
 ---
 
-## 7. The sidebar (`src/core/modules.ts`)
+## 7. The sidebar and who sees what (`src/core/modules.ts`)
 
 The sidebar is data, not hand-written markup:
 
 ```ts
-{ id: "projects", label: "Projects", items: [{ label: "Astrid", planned: true }] }
+{ id: "projects", label: "Projects", items: [
+  { label: "Astrid", href: "/core/astrid", allow: ["kitty"] },
+] }
 ```
 
-- A **group** = one expandable section (base-ui `Collapsible`: handles `aria-expanded`, keyboard and the height animation).
+- A **group** = one expandable section (base-ui `Collapsible`: handles `aria-expanded`, keyboard and the height animation). A group only shows if the user may see at least one of its items.
 - An **item** with `href` = a page under `src/app/core/...`. An item with `planned: true` shows as a dimmed "soon" slot.
+- **`allow`** = who may see the item: a role (`"admin"`, `"member"`) or a user name (`"kitty"`). **No `allow` = admins only**, so a new page is private until you open it up. Admins always see everything.
 
-**To add a project:** add an item with `href: "/core/<name>"`, create `src/app/core/<name>/page.tsx`, start it with `await requireSession()`.
+**Roles:** every user has one, stored in the `user` table (`role` column). New users are `member`.
+
+```bash
+npm run core:setup -- paul --role admin     # make paul an admin (asks if you want a new password; Enter keeps it)
+npm run core:setup -- kitty                 # new user, member by default
+npm run core:setup                          # list users and roles
+```
+
+The role can only be changed from the command line, never from the browser (`input: false` in auth.ts).
+
+**Two checks again:** the layout only *shows* the links you may use (`groupsFor`). The real check is `requireAccess("/core/...")` at the top of every page: no access → **404**, the same answer as for a page that doesn't exist, so a member can't even tell which admin pages exist.
+
+**To add a project:** add an item with `href: "/core/<name>"` and an `allow` list, create `src/app/core/<name>/page.tsx`, and start it with `await requireAccess("/core/<name>")`.
 
 ---
 
 ## 8. SQLite (`data/core.db`)
 
-A whole database in **one file**, no database server. Tables (created by `npm run core:setup`): `user`, `account` (holds the password hash), `session`, `verification`, `twoFactor` (holds the TOTP secret, encrypted with `BETTER_AUTH_SECRET`).
+A whole database in **one file**, no database server. Tables (created by `npm run core:setup`): `user` (incl. `role`), `account` (holds the password hash), `session`, `verification`, `twoFactor` (holds the TOTP secret, encrypted with `BETTER_AUTH_SECRET`).
 
 - Backup = copy the file. Gitignored.
 - *Alternative:* Postgres: needed for many users/servers, overkill for one user on a Pi.

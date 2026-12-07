@@ -1,7 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { canSee, itemFor } from "@/core/modules";
 import { auth } from "./auth";
 
 /**
@@ -21,6 +22,19 @@ export const getSession = cache(async () =>
 export async function requireSession() {
   const session = await getSession();
   if (!session) redirect("/login");
+  return session;
+}
+
+/**
+ * requireSession() plus: may this user see this page (modules.ts `allow`)?
+ * No → 404, the same answer as for a page that doesn't exist, so a member
+ * can't even tell which admin pages there are. A page missing from the
+ * registry counts as admin-only.
+ */
+export async function requireAccess(href: `/core${string}`) {
+  const session = await requireSession();
+  const item = itemFor(href) ?? {};
+  if (!canSee(session.user, item)) notFound();
   return session;
 }
 

@@ -1,5 +1,5 @@
 import os from "node:os";
-import { requireSession } from "@/core/server/session";
+import { requireAccess } from "@/core/server/session";
 import { CorePanel, Rows } from "@/core/ui/CorePanel";
 
 function duration(seconds: number) {
@@ -13,7 +13,7 @@ const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
 /** What the server (later: the Pi) reports about itself. Read fresh on every request. */
 export default async function SystemPage() {
-  await requireSession();
+  await requireAccess("/core/system");
   const [load1, load5] = os.loadavg();
   return (
     <div className="flex max-w-3xl flex-col gap-8">

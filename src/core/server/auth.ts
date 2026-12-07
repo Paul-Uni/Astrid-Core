@@ -28,6 +28,13 @@ db.pragma("journal_mode = WAL");
 export const auth = betterAuth({
   appName: "Astrid-Core",
   database: db,
+  user: {
+    additionalFields: {
+      // "admin" sees every /core page; "member" only what modules.ts allows.
+      // Set with `npm run core:setup -- <name> --role admin|member`, never from the browser.
+      role: { type: "string", required: false, defaultValue: "member", input: false },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     // Accounts are only created by `npm run core:setup`. Nobody can register.

@@ -1,4 +1,4 @@
-import { requireSession } from "@/core/server/session";
+import { requireAccess } from "@/core/server/session";
 import { CorePanel, Rows } from "@/core/ui/CorePanel";
 import Link from "next/link";
 
@@ -6,7 +6,7 @@ const fmt = (d: Date) =>
   d.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" });
 
 export default async function CoreOverview() {
-  const { user, session } = await requireSession();
+  const { user, session } = await requireAccess("/core");
   const twoFactor = Boolean((user as { twoFactorEnabled?: boolean }).twoFactorEnabled);
   return (
     <div className="flex max-w-3xl flex-col gap-8">
@@ -14,6 +14,7 @@ export default async function CoreOverview() {
       <CorePanel title="Session">
         <Rows
           rows={[
+            ["role", user.role ?? "member"],
             ["signed in", fmt(session.createdAt)],
             ["expires", fmt(session.expiresAt)],
             ["from", session.ipAddress || "unknown"],

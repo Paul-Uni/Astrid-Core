@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
-import { CORE_GROUPS, type CoreGroup } from "@/core/modules";
+import type { CoreGroup } from "@/core/modules";
 
 /**
- * /core sidebar: one collapsible section per group in modules.ts.
+ * /core sidebar: one collapsible section per group in modules.ts, already
+ * filtered on the server to what this user may see (groupsFor).
  * The section holding the current page starts open (and opens when you navigate
  * into it); the rest start closed.
  * base-ui Collapsible handles aria-expanded / aria-controls and the height var.
  */
-export function Sidebar({ signOut }: { signOut: React.ReactNode }) {
+export function Sidebar({ groups, signOut }: { groups: CoreGroup[]; signOut: React.ReactNode }) {
   const pathname = usePathname();
   return (
     <nav
@@ -27,7 +28,7 @@ export function Sidebar({ signOut }: { signOut: React.ReactNode }) {
         ASTRID-CORE
       </Link>
       <div className="flex-1 overflow-y-auto px-3 py-2">
-        {CORE_GROUPS.map((group) => (
+        {groups.map((group) => (
           <Group key={group.id} group={group} pathname={pathname} />
         ))}
       </div>
