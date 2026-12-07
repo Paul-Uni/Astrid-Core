@@ -54,7 +54,7 @@ npm run dev                   # log in at http://localhost:3000/login
 ### With Docker (like on the Pi)
 
 ```bash
-docker compose run --rm setup npm run core:setup -- paul         # once: database + user
+docker compose run --rm setup npm run core:setup -- paul --role admin  # once: database + user
 docker compose -f compose.yaml -f compose.local.yaml up --build  # http://localhost:3000
 ```
 
