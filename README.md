@@ -64,11 +64,11 @@ How all of this works, and why it's built this way: [`docs/CORE.md`](docs/CORE.m
 
 ```
 src/
-  app/                  routes only (Next.js needs them here); (public) and (core) are route groups, not part of the URL
-    (public)/           /            the scroll page
+  app/                  routes only (Next.js needs them here); (orbit) and (core) are route groups, not part of the URL
+    (orbit)/            /            the scroll page
     (core)/             /login, /core/*
     layout.tsx, globals.css          shared by both sides
-  public/               the public site
+  orbit/                the public site (everything around the core)
     sections/           one file per station (00 Entry … 05 Contact); the page text lives here
     scene/              the WebGL stage: stream, sky, skyline, dust, emitter floor, camera
     chrome/             nav, orbit rail, HUD, tethers
@@ -79,7 +79,7 @@ src/
   proxy.ts              first gate in front of /core
 scripts/      core:setup (database), core:add-user, core:users
 materials/    the site's look as plain CSS/HTML for other projects (Blazor etc.), see materials/README.md
-public/       icons and static images served as-is (Next.js needs this name; not the same as src/public)
+public/       icons and static images served as-is (Next.js needs this name; not the same as src/orbit)
 tests/        Playwright specs and playwright.config.ts
 docs/         DESIGN.md, PRODUCT.md, HOSTING.md, CORE.md and the README screenshot
 ```

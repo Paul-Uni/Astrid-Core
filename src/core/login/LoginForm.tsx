@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { ButtonCore } from "@/public/ui/ButtonCore";
+import { ButtonCore } from "@/orbit/ui/ButtonCore";
 import { submitCode, submitPassword, type LoginState } from "./actions";
 
 const FIELD =
