@@ -1,0 +1,57 @@
+# astridcore.dev — what runs on the Pi.
+#
+#   docker compose up -d                       web only (no way in from outside)
+#   docker compose --profile tunnel up -d      web + Cloudflare Tunnel (on the Pi)
+#   docker compose run --rm setup              create tables / set the owner password
+#
+# Local test on your PC: add compose.local.yaml (opens localhost:3000), see docs/BACKEND.md.
+
+services:
+  web:
+    build: .
+    image: astrid-core:local
+    env_file: .env
+    environment:
+      CORE_DB_PATH: /data/core.db
+    volumes:
+      - core-data:/data
+    # No `ports:` here on purpose. Nothing on the Pi's network can reach the
+    # server directly; only the tunnel container talks to it (web:3000).
+    read_only: true            # the container's filesystem is read-only...
+    tmpfs:
+      - /tmp
+      - /app/.next/cache       # ...except scratch space Next may use
+    cap_drop: [ALL]            # drop every Linux privilege; a web server needs none
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.0
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}   # from .env; only needed with --profile tunnel
+    depends_on:
+      - web
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    profiles: [tunnel]
+
+  setup:
+    build:
+      context: .
+      target: tools
+    env_file: .env
+    environment:
+      CORE_DB_PATH: /data/core.db
+    volumes:
+      - core-data:/data
+    stdin_open: true
+    tty: true
+    profiles: [tools]
+
+volumes:
+  core-data:   # the SQLite file lives here and survives rebuilds/updates

@@ -1,0 +1,52 @@
+import Database from "better-sqlite3";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { betterAuth } from "better-auth";
+import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins";
+
+/**
+ * Better Auth: sessions, password hashing and TOTP 2FA for the private side.
+ *
+ * Only reached from server code (server actions, layouts, the setup script).
+ * There's deliberately no /api/auth route: the browser never talks to Better
+ * Auth directly, so the only way in is the /login form's server actions,
+ * which add our own rate limit (rateLimit.ts).
+ *
+ * Env (see .env.example):
+ *   BETTER_AUTH_SECRET  signs session cookies; 32+ random bytes, never committed
+ *   BETTER_AUTH_URL     public origin, e.g. http://localhost:3000 or https://astridcore.dev
+ *   CORE_DB_PATH        SQLite file (default data/core.db)
+ */
+const dbPath = resolve(process.env.CORE_DB_PATH ?? "data/core.db");
+mkdirSync(dirname(dbPath), { recursive: true });
+
+const db = new Database(dbPath);
+// WAL: readers don't block the writer. Fine for one process on one disk.
+db.pragma("journal_mode = WAL");
+
+export const auth = betterAuth({
+  appName: "Astrid-Core",
+  database: db,
+  emailAndPassword: {
+    enabled: true,
+    // Accounts are only created by `npm run core:setup`. Nobody can register.
+    disableSignUp: true,
+    minPasswordLength: 16,
+  },
+  session: {
+    expiresIn: 60 * 60 * 24 * 7, // 7 days
+    updateAge: 60 * 60 * 24, // slide the expiry at most once a day
+  },
+  advanced: {
+    cookiePrefix: "core",
+    // Secure cookies are only sent over HTTPS (browsers also allow them on localhost).
+    useSecureCookies: process.env.NODE_ENV === "production",
+  },
+  telemetry: { enabled: false },
+  plugins: [
+    twoFactor({ issuer: "Astrid-Core", trustDeviceMaxAge: 60 * 60 * 24 * 30 }),
+    // Lets server actions set the session cookie through next/headers. Must be last.
+    nextCookies(),
+  ],
+});

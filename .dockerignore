@@ -1,0 +1,19 @@
+# Keep the build context small and secret-free.
+.git
+node_modules
+.next
+out
+data
+.env
+.env.*
+!.env.example
+References
+docs/references
+.agents
+.claude
+.impeccable
+test-results
+playwright-report
+*.fig
+Resume_Paul_Onyeikedi.pdf
+.e2e-*

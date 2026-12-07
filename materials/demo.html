@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astrid-Core materials: demo</title>
+  <link rel="stylesheet" href="astrid-core.css">
+  <script src="astrid-core.js" defer></script>
+</head>
+<body class="ac ac--private" style="margin:0">
+  <!-- Chromatic filters: paste once per page (copied from chromatic-filters.svg) -->
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <filter id="ac-ca-1" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="4" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="-4" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-2" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="-3" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="5" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-3" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="6" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="-2" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-4" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="-2" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="3" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-5" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="1" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="-1" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+</svg>
+
+  <!-- Sidebar: each <details> is one expandable section. Add `open` to start it open. -->
+  <nav class="ac-sidebar" aria-label="Core">
+    <div class="ac-sidebar__head"><a class="ac-logo ac-logo--core" href="#">ASTRID-CORE</a></div>
+    <div class="ac-sidebar__body">
+      <details class="ac-sidebar__group" open>
+        <summary>Core</summary>
+        <ul><li><a class="ac-sidebar__item" href="#" aria-current="page">Overview</a></li></ul>
+      </details>
+      <details class="ac-sidebar__group" open>
+        <summary>Projects</summary>
+        <ul>
+          <li><a class="ac-sidebar__item" href="#">My Blazor app</a></li>
+          <li><span class="ac-sidebar__item ac-sidebar__item--planned">Astrid</span></li>
+        </ul>
+      </details>
+      <details class="ac-sidebar__group">
+        <summary>System</summary>
+        <ul>
+          <li><a class="ac-sidebar__item" href="#">Server</a></li>
+          <li><a class="ac-sidebar__item" href="#">Security</a></li>
+        </ul>
+      </details>
+    </div>
+    <div class="ac-sidebar__foot"><button class="ac-btn ac-btn--ghost ac-btn--compact" type="button">Sign out</button></div>
+  </nav>
+
+  <main class="ac-with-sidebar" style="display:flex;flex-direction:column;gap:2rem;max-width:56rem">
+    <p class="ac-section-label" style="margin:0">01 · materials</p>
+    <h1 class="ac-heading ac-chromatic" style="margin:0">Welcome to the Core.</h1>
+
+    <section class="ac-panel ac-brackets ac-power">
+      <h2 class="ac-pixel-label" style="margin:0 0 1rem">Telemetry</h2>
+      <dl class="ac-rows">
+        <dt>core</dt><dd>astrid</dd>
+        <dt>status</dt><dd style="color:var(--ac-cyan)">online</dd>
+        <dt>uplink</dt><dd style="color:var(--ac-dusk-pink)">bochum / ge</dd>
+      </dl>
+    </section>
+
+    <section class="ac-panel ac-brackets ac-power" style="display:flex;flex-direction:column;gap:1rem">
+      <h2 class="ac-pixel-label" style="margin:0">Buttons and input</h2>
+      <input class="ac-input" placeholder="Enter Password" style="max-width:22rem">
+      <div style="display:flex;gap:1rem;flex-wrap:wrap">
+        <button class="ac-btn ac-btn--ghost" type="button">View projects</button>
+        <button class="ac-btn ac-btn--core" type="button">Enter Core →</button>
+        <button class="ac-btn ac-btn--ghost ac-btn--compact" type="button"
+          onclick="var p=document.querySelectorAll('.ac-power');p.forEach(function(e){e.classList.remove('is-on');e.removeAttribute('data-ac-watched')});requestAnimationFrame(function(){acPowerOn()})">Replay power-on</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

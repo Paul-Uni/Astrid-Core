@@ -1,0 +1,7 @@
+# Local testing only (your PC). Opens the site on http://localhost:3000,
+# bound to 127.0.0.1 so other devices on the Wi-Fi can't reach it.
+#   docker compose -f compose.yaml -f compose.local.yaml up --build
+services:
+  web:
+    ports:
+      - "127.0.0.1:3000:3000"

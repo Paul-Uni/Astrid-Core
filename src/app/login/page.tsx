@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getSession } from "@/core/server/session";
 import { LoginStageLoader } from "@/scene/StageLoader";
 import { LoginForm } from "./LoginForm";
 
@@ -9,10 +11,11 @@ export const metadata: Metadata = {
 };
 
 /**
- * Gate to the private area. The private side isn't built yet, so the form
- * is a stand-in: it accepts input and goes nowhere (PRODUCT.md, principle 3).
+ * Gate to the private area (PRODUCT.md, principle 3): password, then the
+ * authenticator code once 2FA is on. Already signed in → straight to /core.
  */
-export default function LoginPage() {
+export default async function LoginPage() {
+  if (await getSession()) redirect("/core");
   return (
     <>
       <div aria-hidden className="fixed inset-0 -z-10 sky-gradient" />

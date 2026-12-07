@@ -9,30 +9,38 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "playwright test -c tests",
-    "test:install": "playwright install"
+    "test:install": "playwright install",
+    "core:setup": "node --env-file-if-exists=.env --import tsx scripts/core-setup.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
     "@react-three/postprocessing": "3.2.2",
-    "next": "16.4.2",
+    "better-auth": "1.7.30",
+    "better-sqlite3": "13.2.0",
+    "next": "16.5.1",
     "postprocessing": "6.39.5",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "0.0.1",
     "three": "0.186.0",
     "zustand": "5.0.15"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
     "@tailwindcss/postcss": "4.3.3",
+    "@types/better-sqlite3": "9.6.0",
     "@types/node": "22.10.5",
+    "@types/qrcode": "1.5.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/three": "0.186.0",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.2",
+    "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.15",
     "typescript": "5.7.3"
   }
 }
