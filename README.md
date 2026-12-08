@@ -41,6 +41,7 @@ npm run build      # production build
 npm run typecheck  # TypeScript
 npm run lint       # ESLint
 npm run test       # Playwright (first run: npm run test:install)
+npm run test:core  # build + login-gate tests on :3100 with a throwaway DB
 ```
 
 ### The private side (login)

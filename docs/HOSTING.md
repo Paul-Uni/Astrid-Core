@@ -111,7 +111,8 @@ Der Pi baut die Verbindung **nach außen** auf. In der FRITZ!Box wird kein einzi
 - [ ] **Public Hostname** anlegen: `astridcore.dev` → `http://localhost:3000`
 - [ ] Zweiten Hostname `www.astridcore.dev` → gleich, und per Redirect Rule auf `astridcore.dev` umleiten
 - [ ] Alte/kaputte DNS-Einträge (A-Records o. ä.) für die Domain entfernen — der Tunnel legt selbst CNAMEs an
-- [ ] SSL/TLS: **Always Use HTTPS** an, Min. TLS 1.2
+- [ ] SSL/TLS → Edge Certificates: **Always Use HTTPS** an, **Minimum TLS Version 1.2** (schaltet TLS 1.0/1.1 und ihre schwachen Cipher ab), **TLS 1.3** an
+- [ ] SSL/TLS-Modus: **Full** (der Tunnel selbst ist immer TLS 1.3, die App spricht intern nur HTTP)
 - [ ] Von außen testen (Handy im Mobilfunk, nicht WLAN!)
 
 📝 *Notiz-Thema: DNS (A vs. CNAME), Reverse Proxy, warum ein ausgehender Tunnel kein offener Port ist, was TLS macht.*

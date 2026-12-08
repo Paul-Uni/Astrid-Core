@@ -21,7 +21,7 @@ import { twoFactor } from "better-auth/plugins";
 const dbPath = resolve(process.env.CORE_DB_PATH ?? "data/core.db");
 mkdirSync(dirname(dbPath), { recursive: true });
 
-const db = new Database(dbPath);
+export const db = new Database(dbPath);
 // WAL: readers don't block the writer. Fine for one process on one disk.
 db.pragma("journal_mode = WAL");
 

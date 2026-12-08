@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { auth } from "@/core/server/auth";
-import { requireSession } from "@/core/server/session";
+import { audit } from "@/core/server/audit";
+import { getSession, requireSession } from "@/core/server/session";
 
 /**
  * Activity ping from IdleGuard: reading the session in a server action may
@@ -17,6 +18,8 @@ export async function keepAlive() {
 }
 
 export async function signOut() {
+  const session = await getSession();
+  if (session) await audit("logout", session.user.id);
   await auth.api.signOut({ headers: await headers() });
   redirect("/login");
 }
@@ -60,7 +63,8 @@ async function confirmTwoFactor(
   const code = String(form.get("code") ?? "").replace(/\s/g, "");
   try {
     // Better Auth swaps the session for a fresh one here (new cookie).
-    await auth.api.verifyTOTP({ body: { code }, headers: await headers() });
+    const res = await auth.api.verifyTOTP({ body: { code }, headers: await headers() });
+    await audit("2fa_on", res.user.id);
   } catch {
     return { ...prev, error: "That code didn't match. Check the time on your phone and try again." };
   }

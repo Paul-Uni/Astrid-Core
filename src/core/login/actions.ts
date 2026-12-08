@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/core/server/auth";
+import { audit } from "@/core/server/audit";
 import { clientIp } from "@/core/server/session";
 import { clearFailures, recordFailure, retryAfter } from "@/core/server/rateLimit";
 import { findUserIdByPassword } from "@/core/server/users";
@@ -27,7 +28,10 @@ function lockedOut(seconds: number) {
 export async function submitPassword(_: LoginState, form: FormData): Promise<LoginState> {
   const ip = await clientIp();
   const wait = retryAfter(ip);
-  if (wait) return { step: "password", error: lockedOut(wait) };
+  if (wait) {
+    await audit("locked_out", null, "password");
+    return { step: "password", error: lockedOut(wait) };
+  }
 
   const password = String(form.get("password") ?? "");
   const userId = password ? await findUserIdByPassword(password) : null;
@@ -45,11 +49,18 @@ export async function submitPassword(_: LoginState, form: FormData): Promise<Log
   if (!result) {
     // Same answer for every failure: wrong password, anything.
     recordFailure(ip);
+    await audit("password_fail");
     return { step: "password", error: DENIED };
   }
 
   clearFailures(ip);
-  if ("twoFactorRedirect" in result && result.twoFactorRedirect) return { step: "code" };
+  if ("twoFactorRedirect" in result && result.twoFactorRedirect) {
+    await audit("password_ok", user!.id);
+    return { step: "code" };
+  }
+  // Signed in with the password alone: 2FA is off, or this device is trusted.
+  const has2fa = Boolean((user as { twoFactorEnabled?: boolean }).twoFactorEnabled);
+  await audit("login", user!.id, has2fa ? "trusted device" : "password only");
   redirect("/core");
 }
 
@@ -60,7 +71,10 @@ export async function submitPassword(_: LoginState, form: FormData): Promise<Log
 export async function submitCode(_: LoginState, form: FormData): Promise<LoginState> {
   const ip = await clientIp();
   const wait = retryAfter(ip);
-  if (wait) return { step: "code", error: lockedOut(wait) };
+  if (wait) {
+    await audit("locked_out", null, "code");
+    return { step: "code", error: lockedOut(wait) };
+  }
 
   const code = String(form.get("code") ?? "").trim();
   const totp = code.replace(/\s/g, "");
@@ -71,14 +85,19 @@ export async function submitCode(_: LoginState, form: FormData): Promise<LoginSt
   // "Trust this device": Better Auth sets a signed cookie, and for 30 days
   // the password alone is enough on this browser.
   const trustDevice = form.get("trust") === "on";
+  let userId: string;
   try {
-    if (isTotp) await auth.api.verifyTOTP({ body: { code: totp, trustDevice }, headers: await headers() });
-    else await auth.api.verifyBackupCode({ body: { code, trustDevice }, headers: await headers() });
+    const res = isTotp
+      ? await auth.api.verifyTOTP({ body: { code: totp, trustDevice }, headers: await headers() })
+      : await auth.api.verifyBackupCode({ body: { code, trustDevice }, headers: await headers() });
+    userId = res.user.id;
   } catch {
     recordFailure(ip);
+    await audit("code_fail", null, isTotp ? "totp" : "backup");
     return { step: "code", error: DENIED };
   }
 
   clearFailures(ip);
+  await audit("login", userId, `${isTotp ? "totp" : "backup code"}${trustDevice ? ", device trusted" : ""}`);
   redirect("/core");
 }

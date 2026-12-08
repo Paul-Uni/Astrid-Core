@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { STATIC_HEADERS } from "./src/core/server/securityHeaders";
 
 const nextConfig: NextConfig = {
   // Standalone server: `next build` writes a self-contained Node server to
@@ -16,6 +17,10 @@ const nextConfig: NextConfig = {
     // Kept from the static-export days: images are served as-is, so the
     // container needs no image optimizer (sharp) on the Pi.
     unoptimized: true,
+  },
+  // Security headers on every response (the CSP is added per request in src/proxy.ts).
+  async headers() {
+    return [{ source: "/:path*", headers: STATIC_HEADERS }];
   },
 };
 

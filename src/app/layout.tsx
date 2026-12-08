@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Pixelify_Sans, Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { ChromaticFilters } from "@/orbit/effects/ChromaticFilters";
@@ -56,7 +57,9 @@ const NO_BLUR = `try{if(localStorage.getItem(${JSON.stringify(NO_BLUR_KEY)}))doc
 
 const POWER_ARM = `(function(){var d=document.documentElement;if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;d.dataset.power="armed";setTimeout(function(){if(!d.dataset.powerReady)delete d.dataset.power},4000)})();`;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Per-request nonce from src/proxy.ts: without it the CSP blocks this inline script.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="en"
@@ -67,7 +70,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Arms the panel power-on before first paint, so panels don't flash
             visible and then switch off. Disarms itself if PanelPowerOn never
             starts (JS failed), so content is never left hidden. */}
-        <script dangerouslySetInnerHTML={{ __html: NO_BLUR + POWER_ARM }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: NO_BLUR + POWER_ARM }} />
       </head>
       <body>
         <ChromaticFilters />

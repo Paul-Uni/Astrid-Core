@@ -22,11 +22,13 @@ browser ──▶ proxy.ts ──▶ (core)/core/layout.tsx ──▶ page.tsx
 | `server/users.ts` | Password-only login: finds the user whose password matches (checks every hash) |
 | `server/session.ts` | `getSession()`, `requireSession()`, `requireAccess(href)`, `clientIp()`: call these in every page and action |
 | `server/rateLimit.ts` | 5 failed logins per IP / 30 overall per 15 min |
+| `server/audit.ts` | Login audit log (SQLite table `audit_log`), shown on `/core/security` |
+| `server/securityHeaders.ts` | Security headers + the per-request Content Security Policy |
 | `modules.ts` | The sidebar as data + who may see each entry (`allow`: role or user name; default admin-only) |
 | `login/` | The login form (password → code) and its server actions |
 | `actions.ts` | Sign out, idle keep-alive ping, 2FA setup |
 | `ui/` | Sidebar, panels, idle guard, 2FA setup screen |
-| `../proxy.ts` | First gate: no/expired session → `/login`; valid → refresh the idle timeout |
+| `../proxy.ts` | Every page: fresh CSP nonce. `/core`: first gate, no/expired session → `/login`; valid → refresh the idle timeout |
 | `../app/(core)/` | The route files. Kept thin: they check access and render components from here |
 
 The login page also uses a few shared building blocks from `src/orbit` (the button, the 3D backdrop). That's fine in this direction: Core may use Orbit building blocks, but nothing in `src/orbit` imports from `src/core`.
@@ -41,6 +43,7 @@ The login page also uses a few shared building blocks from `src/orbit` (the butt
 ## Commands
 
 ```bash
+npm run test:core                   # build + Playwright tests for the login gate (own test DB)
 npm run core:setup                  # create/update the database tables (safe to re-run)
 npm run core:add-user paul admin    # add a user, or change role/password of an existing one
 npm run core:users                  # list users, roles, 2FA status
