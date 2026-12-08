@@ -68,3 +68,22 @@ skills-lock.json
 
 # Private-side database (account, sessions, 2FA secret)
 data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Cloudflare Tunnel credentials (token lives in .env)
+.cloudflared/
+cert.pem
+*-credentials.json
+
+# 2FA backup codes downloaded from /core/security
+astrid-core-backup-codes-*.md
+
+# Other keys and certificates
+*.key
+*.p12
+*.pfx
