@@ -58,11 +58,7 @@ export function MobileMenu() {
 
           <div className="flex h-11 items-center justify-between">
             <span className="flex items-center gap-2 font-pixel text-pixel-label text-ice">
-              <span
-                aria-hidden
-                className="block h-3.5 w-3.5 rotate-45 border-[1.5px] border-vex-cyan"
-                style={{ boxShadow: "var(--glow-cyan)" }}
-              />
+              <img src="/logo/astrid-deep.svg" alt="" aria-hidden className="block size-6 [image-rendering:pixelated]" />
               ASTRID-CORE
             </span>
             <Dialog.Close

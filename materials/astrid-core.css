@@ -71,17 +71,25 @@
 .ac-section-label { font-family: var(--ac-font-mono); font-size: 0.8125rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ac-cyan); }
 .ac-section-label::before { content: "// "; }
 
-/* ---------- 4. Logo (diamond + wordmark) ---------- */
+/* ---------- 4. Logo (Astrid pixel mark + wordmark) ---------- */
+/* The mark is pixel art (logo/astrid-*.svg, 20 x 20 pixels). Default = deep,
+   the version the site uses. --blue and --cyan swap in the other two. */
 .ac-logo {
   display: inline-flex; align-items: center; gap: 0.625rem;
   font-family: var(--ac-font-pixel); font-size: 1rem; letter-spacing: 0.08em;
   color: var(--ac-ice); text-decoration: none;
 }
 .ac-logo::before {
-  content: ""; width: 0.875rem; height: 0.875rem; transform: rotate(45deg);
-  border: 1.5px solid var(--ac-cyan);
+  content: ""; width: 1.5rem; height: 1.5rem; flex: none;
+  background: url("logo/astrid-deep.svg") center / contain no-repeat;
+  image-rendering: pixelated;
 }
-.ac-logo--core::before { border-color: var(--ac-magenta); }
+.ac-logo--blue::before { background-image: url("logo/astrid-blue.svg"); }
+.ac-logo--cyan::before { background-image: url("logo/astrid-cyan.svg"); }
+/* Just the mark, no wordmark: <span class="ac-mark" role="img" aria-label="Astrid"></span> */
+.ac-mark { display: inline-block; width: 2.5rem; height: 2.5rem; background: url("logo/astrid-deep.svg") center / contain no-repeat; image-rendering: pixelated; }
+.ac-mark--blue { background-image: url("logo/astrid-blue.svg"); }
+.ac-mark--cyan { background-image: url("logo/astrid-cyan.svg"); }
 
 /* ---------- 5. Glass panel + corner brackets ---------- */
 .ac-panel {
