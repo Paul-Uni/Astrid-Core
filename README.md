@@ -1,6 +1,6 @@
 # astridcore.dev
 
-My personal site and CV, built as one scroll down a data stream. The camera descends a WebGL beam and orbits it, passing six stations: Entry, About, Skills, Projects, Background and Contact. At the bottom, "Enter Core" will lead to a private area with a chat to Astrid, my local AI assistant.
+My personal site and CV, built as one scroll down a data stream. The camera descends a WebGL beam and orbits it, passing six stations: Entry, About, Skills, Projects, Background and Contact. At the bottom, "Enter Core" leads to a login-protected private area (password + 2FA), which will hold a chat to Astrid, my local AI assistant, and my other projects.
 
 **Live:** [astridcore.dev](https://astridcore.dev)
 
@@ -12,6 +12,8 @@ My personal site and CV, built as one scroll down a data stream. The camera desc
 - **Tailwind CSS 4**, with every color, size and spacing value taken from design tokens
 - **React Three Fiber / three.js** for the stream: beam, rings, cubes, skyline, dust and the spacetime well at the bottom, plus a bloom pass
 - **Zustand** shares the scroll position between the page and the 3D scene
+- **Better Auth + SQLite** for the login (password, TOTP 2FA, sessions)
+- **Docker Compose + Cloudflare Tunnel** for self-hosting on a Raspberry Pi
 - **Playwright** for visual checks and tests
 
 ## How it works
@@ -41,21 +43,45 @@ npm run lint       # ESLint
 npm run test       # Playwright (first run: npm run test:install)
 ```
 
+### The private side (login)
+
+```bash
+cp .env.example .env          # then fill in BETTER_AUTH_SECRET
+npm run core:add-user paul admin   # creates the database and admin user "paul" (asks for a password)
+npm run dev                   # log in at http://localhost:3000/login
+```
+
+### With Docker (like on the Pi)
+
+```bash
+docker compose run --rm setup npm run core:add-user paul admin  # once: database + user
+docker compose -f compose.yaml -f compose.local.yaml up --build  # http://localhost:3000
+```
+
+How all of this works, and why it's built this way: [`docs/CORE.md`](docs/CORE.md).
+
 ## Project layout
 
 ```
 src/
-  app/        layout, page, global styles, panel power-on
-  sections/   one file per station (00 Entry … 05 Contact); the page text lives here
-  scene/      the WebGL stage: stream, sky, skyline, dust, emitter floor, camera
-  chrome/     nav, orbit rail, HUD, tethers
-  ui/         panels, buttons, chips and other building blocks
-  store/      scroll and core state
-  hooks/      scroll progress and reduced-motion hooks
-  tokens/     station data shared by page and scene
-public/       icons and static images served as-is
+  app/                  routes only (Next.js needs them here); (orbit) and (core) are route groups, not part of the URL
+    (orbit)/            /            the scroll page
+    (core)/             /login, /core/*
+    layout.tsx, globals.css          shared by both sides
+  orbit/                the public site (everything around the core)
+    sections/           one file per station (00 Entry … 05 Contact); the page text lives here
+    scene/              the WebGL stage: stream, sky, skyline, dust, emitter floor, camera
+    chrome/             nav, orbit rail, HUD, tethers
+    ui/                 panels, buttons, chips and other building blocks (also used by the login)
+    effects/            panel power-on, chromatic filters, scroll driver
+    store/ hooks/ tokens/  scroll + core state, hooks, station data
+  core/                 the private side: login, sessions, roles, /core UI (see src/core/README.md)
+  proxy.ts              first gate in front of /core
+scripts/      core:setup (database), core:add-user, core:users
+materials/    the site's look as plain CSS/HTML for other projects (Blazor etc.), see materials/README.md
+public/       icons and static images served as-is (Next.js needs this name; not the same as src/orbit)
 tests/        Playwright specs and playwright.config.ts
-docs/         DESIGN.md, PRODUCT.md, HOSTING.md and the README screenshot
+docs/         DESIGN.md, PRODUCT.md, HOSTING.md, CORE.md and the README screenshot
 ```
 
 ### What's in the root
@@ -65,11 +91,14 @@ Everything left at the top level is there because a tool only looks for it there
 | File | What it's for |
 | --- | --- |
 | `package.json`, `package-lock.json` | Dependencies and npm scripts |
-| `next.config.ts` | Next.js: static export to `./out` |
+| `next.config.ts` | Next.js: standalone server build |
+| `Dockerfile`, `.dockerignore` | The container image |
+| `compose.yaml`, `compose.local.yaml` | Docker Compose: web + tunnel (Pi), plus a local override that opens localhost:3000 |
+| `.env.example` | Which secrets/settings the server needs (copy to `.env`) |
 | `tsconfig.json` | TypeScript |
 | `eslint.config.mjs` | ESLint |
 | `postcss.config.mjs` | Tailwind CSS via PostCSS |
-| `wrangler.jsonc` | Cloudflare deploy of `./out` |
+| `wrangler.jsonc` | Old Cloudflare deploy of `./out`; goes away when the Pi takes over |
 | `CLAUDE.md`, `AGENTS.md` | Instructions for coding agents (`next dev` rewrites AGENTS.md) |
 | `.agents/`, `.claude/`, `.impeccable/` | Agent skills and the Impeccable design-review snapshots |
 

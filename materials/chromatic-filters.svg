@@ -1,0 +1,43 @@
+<!--
+  RGB-split filters for .ac-chromatic / .ac-glitch / .ac-power (astrid-core.css).
+  Paste this <svg> once into your page body (e.g. in Blazor's MainLayout.razor or App.razor).
+  Each filter splits the image into its red and its green/blue channels, shifts them
+  apart horizontally (dx, px) and screens them back together: only the fringes show.
+-->
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <filter id="ac-ca-1" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="4" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="-4" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-2" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="-3" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="5" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-3" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="6" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="-2" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-4" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="-2" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="3" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-5" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="1" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="-1" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+</svg>

@@ -1,15 +1,20 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Static export: `next build` writes plain files to ./out (hosted on Cloudflare).
-  // Switch to "standalone" once the private side needs a real server (docs/HOSTING.md).
-  output: "export",
+  // Standalone server: `next build` writes a self-contained Node server to
+  // .next/standalone (only the node_modules it needs). That's what runs in the
+  // Docker image on the Pi. A server is required for the login: the session
+  // check has to happen before any /core page leaves the machine (docs/CORE.md).
+  output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
+  // Native SQLite driver: load it from node_modules at runtime instead of bundling it.
+  serverExternalPackages: ["better-sqlite3"],
   // Dev only: lets a phone on the home Wi-Fi load the dev server at this PC's LAN address.
   allowedDevOrigins: ["192.168.178.20"],
   images: {
-    // The image optimizer needs a server; with a static export images are served as-is.
+    // Kept from the static-export days: images are served as-is, so the
+    // container needs no image optimizer (sharp) on the Pi.
     unoptimized: true,
   },
 };

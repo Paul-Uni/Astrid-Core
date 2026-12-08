@@ -65,3 +65,6 @@ docs/references/
 
 # Skills CLI lockfile (skills themselves are committed in .agents/ and .claude/)
 skills-lock.json
+
+# Private-side database (account, sessions, 2FA secret)
+data/

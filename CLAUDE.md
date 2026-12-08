@@ -2,9 +2,9 @@
 
 ## Project
 Personal site on my own domain (astridcore.dev, Cloudflare), self-hosted.
-- **Public side:** CV as a website. One scroll page down a data stream with six stations (00 Entry → 05 Contact), links (GitHub, LinkedIn, Discord) and three projects.
-- **Login gate:** `/login` is a stand-in ("Enter Password" box + arrow button, does nothing). Every LOGIN / Enter Core link points there.
-- **Private side (later):** chat with my local agent Astrid, later access to my file system. Nothing private is served before a real server-side login.
+- **Public side (`src/orbit`):** CV as a website. One scroll page down a data stream with six stations (00 Entry → 05 Contact), links (GitHub, LinkedIn, Discord) and three projects.
+- **Login gate:** `/login` ("Enter Password" box + arrow button, then "Enter Code" with 2FA). Real server-side login via Better Auth + SQLite. Every LOGIN / Enter Core link points there.
+- **Private side:** `/core`, sidebar driven by `src/core/modules.ts`. Later: chat with my local agent Astrid, access to my file system. Nothing private is served before a real server-side login: every /core page and action calls `requireSession()`. How it works: `docs/CORE.md`.
 - `docs/PRODUCT.md` (users, purpose, facts) and `docs/DESIGN.md` (tokens, components, specs) are the source of truth. Read both before UI work and keep DESIGN.md current with every visual change.
 - Figma: https://www.figma.com/design/nDASzxVT0RalUB1S45Oq43
   - Desktop: hero `2:3`, stream `14:21`, scroll map `14:1945`.
@@ -22,8 +22,8 @@ Personal site on my own domain (astridcore.dev, Cloudflare), self-hosted.
 - If a request is ambiguous but small, make the most likely change, say what you assumed in one line, and offer the alternative. Ask only when a wrong guess would cost real rework.
 
 ## Stack
-Next.js 16 (Turbopack), React 19, TypeScript, Tailwind 4, React Three Fiber stage in `src/scene/*`, Zustand, `@base-ui/react` for dialogs/menus.
-- Sections: `src/sections/Station0X*.tsx`. Chrome (nav, rail, HUD, tethers, mobile menu): `src/chrome/*`. Building blocks: `src/ui/*`. Stream spec: `src/scene/streamSpec.ts`.
+Next.js 16 (Turbopack), React 19, TypeScript, Tailwind 4, React Three Fiber stage in `src/orbit/scene/*`, Zustand, `@base-ui/react` for dialogs/menus.
+- Sections: `src/orbit/sections/Station0X*.tsx`. Chrome (nav, rail, HUD, tethers, mobile menu): `src/orbit/chrome/*`. Building blocks: `src/orbit/ui/*`. Stream spec: `src/orbit/scene/streamSpec.ts`.
 - Phones (< 768px) use `mobilePlacement()` / the `m` prop on GlassPanel instead of the desktop absolute layout.
 
 ## Hard rules
@@ -33,7 +33,7 @@ Next.js 16 (Turbopack), React 19, TypeScript, Tailwind 4, React Three Fiber stag
 - Respect `prefers-reduced-motion`. Motion only where it helps; use the animate / review-animations skills for it.
 - Before hand-rolling a dialog, combobox, toast etc., run `pick-ui-library` (base-ui is already installed).
 - Figma MCP output is a reference for layout and behavior, never code to paste in.
-- No placeholders, TODOs or lorem ipsum unless I ask for one. Current intended placeholders: the `/login` page and the photo frame in 01 About (until I provide a photo).
+- No placeholders, TODOs or lorem ipsum unless I ask for one. Current intended placeholders: the photo frame in 01 About (until I provide a photo).
 - Never commit: `Resume_Paul_Onyeikedi.pdf`, `*.fig`, `References/`, `docs/references/`, `.claude/settings.local.json`.
 - Never delete `.agents/`: `.claude/skills/*` are symlinks into it.
 - Commit or push only when I ask. Commits end with the Co-Authored-By line from the session.
