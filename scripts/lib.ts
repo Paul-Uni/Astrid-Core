@@ -13,11 +13,24 @@ export async function migrate() {
       "This database still uses the old random ids. Move it out of the way (e.g. rename data/core.db to data/core.old.db), then run this command again and re-add your users.",
     );
   }
-  const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
+  const { toBeCreated, toBeAdded, runMigrations } = await getMigrations({ ...auth.options, logger: { log: migrationLog } });
   if (!toBeCreated.length && !toBeAdded.length) return false;
   await runMigrations();
   console.log(`Database: created ${toBeCreated.length} table(s), extended ${toBeAdded.length}.`);
   return true;
+}
+
+/**
+ * Better Auth's schema check knows that `generateId: "serial"` makes the `user.id`
+ * column an integer, but still expects the `userId` columns that point to it
+ * (account, session, twoFactor) to be text. It creates them as integer itself,
+ * so this warning is a false alarm. Everything else is printed as usual.
+ */
+const FALSE_ALARM = /^Field userId in table \w+ has a different type in the database\. Expected string but got integer\.$/i;
+function migrationLog(level: string, message: string, ...args: unknown[]) {
+  if (FALSE_ALARM.test(message)) return;
+  const print = level === "error" ? console.error : level === "warn" ? console.warn : console.log;
+  print(`[Better Auth] ${message}`, ...args);
 }
 
 /** Ask a question without echoing what's typed (like `sudo`). Call closePrompt() at the end. */
