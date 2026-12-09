@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Pixelify_Sans, Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { ChromaticFilters } from "@/stream/effects/ChromaticFilters";
-import { NO_BLUR_KEY } from "@/stream/scene/gpuTier";
+import { ChromaticFilters } from "@/orbit/effects/ChromaticFilters";
+import { NO_BLUR_KEY } from "@/orbit/scene/gpuTier";
 
 const pixelify = Pixelify_Sans({
   subsets: ["latin"],

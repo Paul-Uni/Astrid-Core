@@ -39,7 +39,7 @@ visitor ──HTTPS──> Cloudflare ──tunnel (outgoing from the Pi)──>
                                                                                       └─ /data/core.db
 ```
 
-- The **web** container is the whole site (public stream page + `/core`). It has
+- The **web** container is the whole site (public orbit page + `/core`). It has
   no open port. Only the tunnel container can talk to it.
 - The **tunnel** container (`cloudflared`) opens an *outgoing* connection to
   Cloudflare. Your FRITZ!Box needs no port forwarding at all.
@@ -182,7 +182,7 @@ The tunnel status in the dashboard should turn **Healthy**.
 
 Use your phone on mobile data, not your WLAN:
 
-1. `https://astridcore.dev` shows the stream page.
+1. `https://astridcore.dev` shows the orbit page.
 2. `/core` sends you to `/login`.
 3. Log in, set up 2FA, save the backup codes `.md` somewhere safe (not in the repo).
 4. `/core/security` lists the login with country (and city if step 8 is done).
@@ -241,7 +241,7 @@ Pi's `docker compose logs` if something fails.
 - **Build the image on GitHub Actions** for arm64 and pull it on the Pi, so
   the Pi never builds. Worth it if builds on the Pi feel slow.
 - **Uptime check** from outside (e.g. UptimeRobot) and, later, the telemetry
-  panel on the stream page showing "Pi online".
+  panel on the orbit page showing "Pi online".
 - **Astrid chat module** in `/core` (talks to your local agent) and **file
   access** module. Both are new entries in `src/core/modules.ts`.
 - Decide whether to test on a subdomain first (`beta.astridcore.dev`) before
