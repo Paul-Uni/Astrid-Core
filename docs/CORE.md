@@ -90,7 +90,7 @@ The login has no username field: **the password decides who you are.**
 - Every 30 seconds, both sides compute `HMAC(secret, current 30s window)` → a 6-digit code. Same secret + same time = same code. No network needed.
 - So logging in needs something you **know** (password) and something you **have** (the phone).
 
-Setup lives in **Core → Security** (`src/app/(core)/core/security/`): confirm password → scan QR → enter one code to prove the app works → 2FA is on. You also get 10 **backup codes** (one use each) in case the phone is lost: type one into the "Enter Code" box instead of the 6 digits. "Download as .md" saves them as a Markdown checklist (built in the browser, the codes aren't sent again). Put them in your password manager.
+Setup lives in **Core → Security** (`src/app/(core)/core/security/`): confirm password → scan QR → enter one code to prove the app works → 2FA is on. You also get 10 **backup codes** (one use each) in case the phone is lost: type one into the "Enter Code" box instead of the 6 digits. "Download as .md" saves them as a Markdown checklist (built in the browser, the codes aren't sent again). Put them in your password manager. Phone *and* backup codes gone: `npm run core:reset-2fa <name>` turns 2FA off for that user (removes the secret, backup codes and trusted devices, signs them out, notes it in the activity log); they set it up again after the next login.
 
 After the password step, Better Auth sets a short-lived (10 min) cookie that only allows the code step. Without a valid code, `/core` stays closed (tested).
 
@@ -141,6 +141,7 @@ npm run core:add paul admin         # new user (asks for a password, Enter = gen
 npm run core:password paul          # new password for a user, signs them out everywhere
 npm run core:role kitty admin       # change a user's role (admin | member)
 npm run core:delete kitty           # delete a user (asks you to type the name again)
+npm run core:reset-2fa paul         # turn 2FA off after a lost phone (asks you to type the name again)
 npm run core:users                  # list users: id, name, role, 2FA
 ```
 
@@ -275,7 +276,7 @@ A table `audit_log` in the same SQLite file. One row per event: time, event, use
 
 `npm run test:core` builds the site, then Playwright starts it on port 3100 with a **throwaway database** in the system temp folder and two test users (`tests/core/users.ts`). Your `data/core.db` and the dev server on :3000 are never touched.
 
-What the 11 tests check, in order:
+What the 12 tests check, in order:
 1. Security headers on `/` and `/login`, with a new nonce on every request.
 2. The public page and `/login` load under the CSP without a single violation (the 3D stage reaches `ready`).
 3. Logged out, every `/core` path (even a made-up one) goes to `/login`.
@@ -286,7 +287,8 @@ What the 11 tests check, in order:
 8. After that, the password alone only reaches the code step, a half-finished login doesn't open `/core`, and a wrong code is denied.
 9. The right code gets in, and the log shows all the events above.
 10. A backup code works once, the second time it's denied.
-11. Too many failures lock the login, even for the right password.
+11. `core:reset-2fa` turns 2FA off: the password alone gets in again, and the log shows the reset.
+12. Too many failures lock the login, even for the right password.
 
 Run it on Windows: `npm run test:core`. To test the Docker container instead, start it, add the two test users, and run `CORE_TEST_URL=http://localhost:3000 npx playwright test -c tests/core`.
 

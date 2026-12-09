@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { totp } from "./totp";
 import { TEST_USERS } from "./users";
@@ -161,6 +162,21 @@ test("admin: a backup code works exactly once", async ({ page }) => {
   await enterPassword(page, admin.password);
   await enterCode(page, backupCode);
   await expect(errorText(page)).toHaveText("Access denied.");
+});
+
+test("admin: core:reset-2fa turns 2FA off, the password alone works again", async ({ page }) => {
+  test.skip(!process.env.CORE_TEST_DB, "needs the test database (not available with CORE_TEST_URL)");
+  // Run the script like you would on the command line, confirming with the name
+  execFileSync("node", ["--import", "tsx", "scripts/core-reset-2fa.ts", admin.name], {
+    env: { ...process.env, CORE_DB_PATH: process.env.CORE_TEST_DB },
+    input: `${admin.name}\n`,
+  });
+  await enterPassword(page, admin.password);
+  await expect(page).toHaveURL(/\/core$/);
+  await page.goto("/core/security");
+  await expect(page.getByText("Off. Confirm your password to set it up.")).toBeVisible();
+  await expect(page.locator('tr[data-event="2fa_reset"]').first()).toBeVisible();
+  await signOut(page);
 });
 
 test("too many wrong attempts lock the login, even for the right password", async ({ page }) => {

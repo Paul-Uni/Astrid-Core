@@ -78,7 +78,7 @@ src/
     store/ hooks/ tokens/  scroll + core state, hooks, station data
   core/                 the private side: login, sessions, roles, /core UI (see src/core/README.md)
   proxy.ts              first gate in front of /core
-scripts/      core:setup (database), core:add, core:password, core:role, core:delete, core:users
+scripts/      core:setup (database), core:add, core:password, core:role, core:delete, core:reset-2fa, core:users
 materials/    the site's look as plain CSS/HTML for other projects (Blazor etc.), see materials/README.md
 public/       icons and static images served as-is (Next.js needs this name; not the same as src/orbit)
 tests/        Playwright specs and playwright.config.ts

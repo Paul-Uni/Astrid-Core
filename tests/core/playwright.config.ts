@@ -14,6 +14,9 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const PORT = 3100;
 const external = process.env.CORE_TEST_URL;
+const TEST_DB = join(tmpdir(), "astrid-core-test.db");
+// The tests can run core: scripts against the same throwaway database.
+if (!external) process.env.CORE_TEST_DB = TEST_DB;
 
 export default defineConfig({
   testDir: ".",
@@ -42,7 +45,7 @@ export default defineConfig({
         reuseExistingServer: false,
         timeout: 60_000,
         env: {
-          CORE_DB_PATH: join(tmpdir(), "astrid-core-test.db"),
+          CORE_DB_PATH: TEST_DB,
           BETTER_AUTH_SECRET: "test-only-secret-not-used-anywhere-else-4f9c2a7e1b",
           BETTER_AUTH_URL: `http://localhost:${PORT}`,
         },
