@@ -1,72 +1,45 @@
 /**
  * npm run core:add <name> [admin|member]
  *
- *   npm run core:add paul admin     new admin "paul" (asks for a password)
+ *   npm run core:add paul admin     new admin "paul"
  *   npm run core:add kitty          new member "kitty"
- *   npm run core:add kitty admin    existing user: change role, optionally the password
- *   npm run core:add kitty          existing user: set a new password
  *
- * Docker: docker compose run --rm setup npm run core:add paul admin
- *
- * The login is password-only: the password decides who you are
- * (src/core/server/users.ts). So every password must be unique; this script
- * refuses one that already belongs to someone else. Passwords are typed in,
- * never stored in a file.
+ * Creates a new user and asks for their password (Enter = generate one).
+ * Existing users: core:password (new password), core:role (other role),
+ * core:delete (remove). Docker: docker compose run --rm setup npm run core:add paul admin
  */
 import { auth } from "../src/core/server/auth";
-import { MIN_PASSWORD, findUserIdByPassword, internalEmail } from "../src/core/server/users";
-import { askHidden, migrate, run } from "./lib";
-
-const ROLES = ["admin", "member"] as const;
-type Role = (typeof ROLES)[number];
+import { internalEmail } from "../src/core/server/users";
+import { ROLES, askNewPassword, checkName, findUserByName, migrate, run, type Role } from "./lib";
 
 run(async () => {
-  const [name, roleArg] = process.argv.slice(2).map((a) => a.trim());
-  if (!name) throw new Error("Usage: npm run core:add <name> [admin|member]");
-  if (!/^[a-z0-9_-]{2,32}$/i.test(name)) throw new Error("Name: 2–32 letters, digits, - or _.");
+  // Read and check the arguments: name, optional role (default member)
+  const [nameArg, roleArg] = process.argv.slice(2).map((a) => a.trim());
+  const name = checkName(nameArg, "npm run core:add <name> [admin|member]");
   if (roleArg !== undefined && !ROLES.includes(roleArg as Role)) throw new Error("Role must be admin or member.");
-  const role = roleArg as Role | undefined;
+  const role: Role = (roleArg as Role | undefined) ?? "member";
 
+  // Make sure the tables exist, and that the name is still free
   await migrate();
-  const ctx = await auth.$context;
-  const existing = await ctx.internalAdapter.findUserByEmail(internalEmail(name));
-
-  if (existing) {
-    if (role) {
-      await ctx.internalAdapter.updateUser(existing.user.id, { role });
-      console.log(`${name}: role set to ${role}.`);
-    }
-    const password = await askHidden(
-      role ? "New password (leave empty to keep the current one): " : `New password for ${name} (min ${MIN_PASSWORD} chars): `,
-    );
-    if (!password && role) return;
-    await checkPassword(password, existing.user.id);
-    await ctx.internalAdapter.updatePassword(existing.user.id, await ctx.password.hash(password));
-    // A new password signs out every existing session of that user.
-    await ctx.internalAdapter.deleteUserSessions(existing.user.id);
-    console.log(`${name}: password updated, all sessions signed out.`);
-    return;
+  if (await findUserByName(name)) {
+    throw new Error(`"${name}" already exists. Use core:password, core:role or core:delete for existing users.`);
   }
 
-  const password = await askHidden(`Password for ${name} (min ${MIN_PASSWORD} chars): `);
-  await checkPassword(password);
+  // Ask for the password (min 16 chars, typed twice, unique)
+  const password = await askNewPassword();
+
+  // Create the user row, then the account row holding the password hash
+  const ctx = await auth.$context;
   const user = await ctx.internalAdapter.createUser(
-    { email: internalEmail(name), name, emailVerified: true, role: role ?? "member" },
+    { email: internalEmail(name), name, emailVerified: true, role },
     { method: "email-password" },
   );
   await ctx.internalAdapter.linkAccount({
     userId: user.id,
     providerId: "credential",
-    accountId: user.id,
+    accountId: String(user.id),
     password: await ctx.password.hash(password),
   });
-  console.log(`${name}: created as ${role ?? "member"}. Log in at /login, then turn on 2FA under Security.`);
-});
 
-async function checkPassword(password: string, exceptUserId?: string) {
-  if (password.length < MIN_PASSWORD) throw new Error(`Password too short (min ${MIN_PASSWORD}).`);
-  if ((await askHidden("Repeat password: ")) !== password) throw new Error("Passwords don't match.");
-  if (await findUserIdByPassword(password, exceptUserId)) {
-    throw new Error("Another user already has this password. Pick a different one.");
-  }
-}
+  console.log(`${name}: created as ${role} (id ${user.id}). Log in at /login, then turn on 2FA under Security.`);
+});

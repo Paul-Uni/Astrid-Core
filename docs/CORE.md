@@ -62,7 +62,9 @@ Lifetime: **30-minute idle timeout.** Each use of `/core` pushes the expiry 30 m
 The login has no username field: **the password decides who you are.**
 - Every user has their own salted scrypt hash, as usual. On login the server checks the typed password against **every** user's hash (all of them, no early stop, so the timing doesn't hint at anything). The match tells it which user you are.
 - Cost: one scrypt check per user per login, a few ms each. Fine for a handful of accounts.
-- Passwords must be **unique**. `core:add` refuses a password that already belongs to someone else. That message only ever appears on your terminal, never on the site.
+- **Passwords can't be read back.** Only the one-way hash is stored, so not even you (with the database file) can see a password. If someone forgets theirs, set a new one with `core:password <name>` (Enter generates one and shows it once).
+- User **names are unique** too, ignoring upper/lower case (a unique index on `user.name`, created by the scripts). The `core:` scripts find users by name.
+- Passwords must be **unique**. `core:add` and `core:password` refuse a password that already belongs to someone else. That message only ever appears on your terminal, never on the site.
 - Trade-off: a guessed password can now hit *any* user, so with 5 users guessing is ~5× easier. Covered by the rate limit and the 16-character minimum.
 - Better Auth itself still needs an email per user, so each user gets an internal one (`<name>@users.astridcore.internal`) that's never shown.
 
@@ -134,10 +136,12 @@ The sidebar is data, not hand-written markup:
 **Roles:** every user has one, stored in the `user` table (`role` column). New users are `member`.
 
 ```bash
-npm run core:add paul admin    # new admin, or make an existing user admin (Enter keeps the password)
-npm run core:add kitty         # new member (or: new password for kitty)
-npm run core:users                  # list users, roles, 2FA status
-npm run core:setup                  # only create/update the database tables
+npm run core:setup                  # create/update the database tables (safe to re-run)
+npm run core:add paul admin         # new user (asks for a password, Enter = generate one)
+npm run core:password paul          # new password for a user, signs them out everywhere
+npm run core:role kitty admin       # change a user's role (admin | member)
+npm run core:delete kitty           # delete a user (asks you to type the name again)
+npm run core:users                  # list users: id, name, role, 2FA
 ```
 
 Why no dashes (`--role`)? npm reads options that start with `-` itself before the script sees them, so plain words are passed through more reliably.
@@ -156,6 +160,8 @@ A whole database in **one file**, no database server. Tables (created by `npm ru
 
 - Backup = copy the file. Gitignored.
 - *Alternative:* Postgres: needed for many users/servers, overkill for one user on a Pi.
+- **Readable ids** (`advanced.database.generateId: "serial"` in `auth.ts`): every table counts up, so `user` 1 is the first user you added, and `session.userId = 1` means that user at a glance. Ids aren't secrets: nobody can do anything with "user 2". The secret is the session `token`, which stays long and random. Better Auth's default is 32 random characters per id, which is useful for big apps that merge data from several places, but not needed here.
+- A database from before this switch (text ids) can't be mixed with the new one. Every `core:` script refuses it with a clear message: rename the old file, run `core:setup`, re-add the users and set up 2FA again.
 
 ---
 
@@ -197,7 +203,7 @@ Commands:
 
 ```bash
 docker compose run --rm setup                                    # database tables + list users
-docker compose run --rm setup npm run core:add paul admin   # add user paul / new password
+docker compose run --rm setup npm run core:add paul admin   # add user paul (core:password, core:role, core:delete work the same way)
 docker compose -f compose.yaml -f compose.local.yaml up --build  # local test: http://localhost:3000
 docker compose --profile tunnel up -d                            # on the Pi: web + tunnel
 docker compose logs -f web                                       # watch logs

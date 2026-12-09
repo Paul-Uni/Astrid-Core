@@ -6,7 +6,7 @@ import { auth } from "./auth";
  * Every user still has their own salted scrypt hash. To find who a password
  * belongs to, we check it against *every* user's hash. That's a few ms per
  * user (fine for a handful of accounts) and it means passwords must be unique,
- * which `npm run core:add` enforces when it creates or changes one.
+ * which `npm run core:add` and `core:password` enforce.
  *
  * Better Auth itself still works with emails, so each user gets an internal
  * address `<name>@users.astridcore.internal` that is never shown anywhere.
@@ -20,7 +20,7 @@ export function internalEmail(name: string) {
 type CredentialAccount = { userId: string; password: string | null };
 
 /** User id whose password matches, or null. Checks all hashes (no early exit). */
-export async function findUserIdByPassword(password: string, exceptUserId?: string) {
+export async function findUserIdByPassword(password: string, exceptUserId?: string | number) {
   const ctx = await auth.$context;
   const accounts = await ctx.adapter.findMany<CredentialAccount>({
     model: "account",
@@ -28,7 +28,7 @@ export async function findUserIdByPassword(password: string, exceptUserId?: stri
   });
   const results = await Promise.all(
     accounts.map(async (a) =>
-      a.password && a.userId !== exceptUserId && (await ctx.password.verify({ password, hash: a.password }))
+      a.password && String(a.userId) !== String(exceptUserId) && (await ctx.password.verify({ password, hash: a.password }))
         ? a.userId
         : null,
     ),

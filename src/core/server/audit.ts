@@ -25,7 +25,7 @@ export type AuditRow = {
   id: number;
   at: number;
   event: AuditEvent;
-  userId: string | null;
+  userId: number | null;
   userName: string | null;
   ip: string;
   userAgent: string;
@@ -41,7 +41,7 @@ db.exec(`
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     at         INTEGER NOT NULL,
     event      TEXT    NOT NULL,
-    user_id    TEXT,
+    user_id    INTEGER,
     ip         TEXT    NOT NULL,
     user_agent TEXT    NOT NULL,
     detail     TEXT
@@ -56,12 +56,12 @@ const insert = db.prepare(
 const prune = db.prepare("DELETE FROM audit_log WHERE at < ?");
 
 /** Write one event. Never throws: a failing log must not break the login. */
-export async function audit(event: AuditEvent, userId: string | null = null, detail: string | null = null) {
+export async function audit(event: AuditEvent, userId: string | number | null = null, detail: string | null = null) {
   try {
     const ip = await clientIp();
     const ua = ((await headers()).get("user-agent") ?? "").slice(0, 200);
     const now = Date.now();
-    insert.run(now, event, userId, ip, ua, detail);
+    insert.run(now, event, userId === null ? null : Number(userId), ip, ua, detail);
     if (Math.random() < 0.02) prune.run(now - KEEP_DAYS * 24 * 60 * 60 * 1000);
   } catch (err) {
     console.error("audit log write failed:", err);
@@ -80,5 +80,5 @@ const all = db.prepare(`${SELECT} ORDER BY a.at DESC LIMIT ?`);
  * including failed attempts that belong to no account.
  */
 export function recentEvents(user: { id: string; role?: string | null }, limit = 30): AuditRow[] {
-  return (user.role === "admin" ? all.all(limit) : forUser.all(user.id, limit)) as AuditRow[];
+  return (user.role === "admin" ? all.all(limit) : forUser.all(Number(user.id), limit)) as AuditRow[];
 }
