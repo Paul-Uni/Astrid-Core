@@ -31,7 +31,7 @@ browser ──▶ proxy.ts ──▶ (core)/core/layout.tsx ──▶ page.tsx
 | `../proxy.ts` | Every page: fresh CSP nonce. `/core`: first gate, no/expired session → `/login`; valid → refresh the idle timeout |
 | `../app/(core)/` | The route files. Kept thin: they check access and render components from here |
 
-The login page also uses a few shared building blocks from `src/stream` (the button, the 3D backdrop). That's fine in this direction: Core may use Stream building blocks, but nothing in `src/stream` imports from `src/core`.
+The login page also uses a few shared building blocks from `src/orbit` (the button, the 3D backdrop). That's fine in this direction: Core may use Orbit building blocks, but nothing in `src/orbit` imports from `src/core`.
 
 ## Rules
 
