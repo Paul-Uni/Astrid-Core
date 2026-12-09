@@ -13,6 +13,9 @@
     "test:install": "playwright install",
     "core:setup": "node --env-file-if-exists=.env --import tsx scripts/core-setup.ts",
     "core:add": "node --env-file-if-exists=.env --import tsx scripts/core-add.ts",
+    "core:password": "node --env-file-if-exists=.env --import tsx scripts/core-password.ts",
+    "core:role": "node --env-file-if-exists=.env --import tsx scripts/core-role.ts",
+    "core:delete": "node --env-file-if-exists=.env --import tsx scripts/core-delete.ts",
     "core:users": "node --env-file-if-exists=.env --import tsx scripts/core-users.ts"
   },
   "dependencies": {
