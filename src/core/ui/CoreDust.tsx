@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { seededRandom } from "@/orbit/scene/random";
-import { STREAM } from "@/orbit/scene/streamSpec";
+import { seededRandom } from "@/stream/scene/random";
+import { STREAM } from "@/stream/scene/streamSpec";
 
 const D = STREAM.dust;
 
