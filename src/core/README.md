@@ -49,6 +49,7 @@ npm run core:add paul admin         # new user (asks for a password, Enter = gen
 npm run core:password paul          # new password for a user, signs them out everywhere
 npm run core:role kitty admin       # change a user's role (admin | member)
 npm run core:delete kitty           # delete a user (asks you to type the name again)
+npm run core:reset-2fa paul         # turn 2FA off after a lost phone (asks you to type the name again)
 npm run core:users                  # list users: id, name, role, 2FA
 ```
 

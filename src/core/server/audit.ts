@@ -19,7 +19,8 @@ export type AuditEvent =
   | "code_fail" // wrong 2FA or backup code
   | "locked_out" // rate limit hit
   | "logout"
-  | "2fa_on";
+  | "2fa_on"
+  | "2fa_reset"; // turned off with `npm run core:reset-2fa` (ip "command line")
 
 export type AuditRow = {
   id: number;

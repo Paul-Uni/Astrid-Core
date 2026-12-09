@@ -9,10 +9,11 @@ const LABEL: Record<AuditEvent, string> = {
   locked_out: "locked out",
   logout: "signed out",
   "2fa_on": "2fa turned on",
+  "2fa_reset": "2fa reset",
 };
 
 /** Failures and lockouts stand out; everything else stays quiet. */
-const ALERT = new Set<AuditEvent>(["password_fail", "code_fail", "locked_out"]);
+const ALERT = new Set<AuditEvent>(["password_fail", "code_fail", "locked_out", "2fa_reset"]);
 
 const fmt = (ms: number) =>
   new Date(ms).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Berlin" });
