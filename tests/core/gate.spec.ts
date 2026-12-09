@@ -92,11 +92,11 @@ test("member: signs in, but admin pages answer 404", async ({ page }) => {
   const res = await page.goto("/core/system");
   expect(res?.status()).toBe(404);
 
-  // Members only see their own activity.
+  // Members don't see the login activity at all (admins only).
   await page.goto("/core/security");
-  await expect(page.getByText("Your login activity")).toBeVisible();
-  await expect(page.locator('tr[data-event="password_fail"]')).toHaveCount(0);
-  await expect(page.locator('tr[data-event="login"]').first()).toContainText("password only");
+  await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
+  await expect(page.getByText("Login activity")).toHaveCount(0);
+  await expect(page.locator("tr[data-event]")).toHaveCount(0);
   await signOut(page);
   await page.goto("/core");
   await expect(page).toHaveURL(/\/login$/);
@@ -144,7 +144,7 @@ test("admin: the right code gets in, and the log shows what happened", async ({ 
   await expect(page).toHaveURL(/\/core$/);
 
   await page.goto("/core/security");
-  await expect(page.getByText("Login activity (all accounts)")).toBeVisible();
+  await expect(page.getByText("Login activity")).toBeVisible();
   for (const event of ["password_fail", "code_fail", "password_ok", "2fa_on", "logout"]) {
     await expect(page.locator(`tr[data-event="${event}"]`).first()).toBeVisible();
   }

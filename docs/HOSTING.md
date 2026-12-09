@@ -121,6 +121,7 @@ Der Pi baut die Verbindung **nach außen** auf. In der FRITZ!Box wird kein einzi
 - [ ] Caching: `/_next/static/*` hat schon `immutable`-Header von Next → Cloudflare cached das automatisch. Prüfen mit DevTools (`cf-cache-status: HIT`)
 - [ ] Security-Header (per Cloudflare Transform Rule oder `headers()` in `next.config.ts`): `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`. **CSP** erst später und vorsichtig (WebGL/Shader + Next-Inline-Scripts)
 - [ ] HSTS erst aktivieren, wenn alles stabil auf HTTPS läuft (lässt sich schwer zurücknehmen)
+- [ ] **Rules → Settings → Managed Transforms → „Add visitor location headers“** einschalten: dann zeigt die Login-Aktivität auf `/core/security` die Stadt (sonst nur das Land). Siehe docs/CORE.md 12b
 - [ ] Optional: **Cloudflare Web Analytics** (ohne Cookies) statt Google Analytics
 - [ ] Lighthouse-Check auf der Live-Seite (Performance mit dem 3D-Stream im Blick behalten)
 

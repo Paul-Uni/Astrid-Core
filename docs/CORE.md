@@ -253,7 +253,7 @@ HSTS and `upgrade-insecure-requests` are only sent when `BETTER_AUTH_URL` starts
 
 ### 12b. Audit log (`src/core/server/audit.ts`)
 
-A table `audit_log` in the same SQLite file. One row per event: time, event, user (if known), IP, browser (user agent, cut to 200 characters), and a short detail.
+A table `audit_log` in the same SQLite file. One row per event: time, event, user (if known), IP, location (country code + city), browser (user agent, cut to 200 characters), and a short detail.
 
 | Event | When |
 | --- | --- |
@@ -264,7 +264,8 @@ A table `audit_log` in the same SQLite file. One row per event: time, event, use
 | `locked_out` | The rate limit stopped an attempt |
 | `logout`, `2fa_on` | Signing out, turning 2FA on |
 
-- **Shown on `/core/security`.** Members see their own rows. Admins see all rows, including failed attempts, so you can spot someone guessing.
+- **Shown on `/core/security`, to admins only** (Paul, Dec 2026). It lists every account's logins and failed attempts, so you can spot someone guessing; members don't see the panel. 15 rows per page, newest first (`← newer` / `older →`, the page number is in the address: `?page=2`).
+- **Location, "Deutschland, Frankfurt am Main".** Where does it come from? Not from a lookup service we call: Cloudflare already knows roughly where each visitor's IP is (it has its own IP-location database) and can pass that along as request headers. `cf-ipcountry` (a two-letter code like `DE`) comes with IP geolocation, which is on by default. The city (`cf-ipcity`) needs one switch in the Cloudflare dashboard: **Rules → Settings → Managed Transforms → "Add visitor location headers"**. The app stores the country code and city when the event happens (an IP's location can change later), and the page turns the code into the German name with the browser-standard `Intl.DisplayNames` (`DE` → `Deutschland`). Why this way: no extra account or database file to keep updated, no data sent anywhere new, and only country + city are kept (Cloudflare also offers coordinates and postal code; we ignore them). IP locations are approximate: a mobile network or VPN can show a city far away. On `npm run dev` there is no Cloudflare in front, so the column shows `-`.
 - **Never stored:** passwords, codes, anything typed in the form.
 - **Kept 180 days**, then deleted (checked now and then while writing new rows).
 - The table creates itself on first use (`CREATE TABLE IF NOT EXISTS`), so `core:setup` doesn't change.
@@ -281,7 +282,7 @@ What the 11 tests check, in order:
 3. Logged out, every `/core` path (even a made-up one) goes to `/login`.
 4. A forged session cookie goes to `/login`.
 5. A wrong password gets only "Access denied.".
-6. A member signs in, gets a 404 on `/core/system`, sees only their own activity.
+6. A member signs in, gets a 404 on `/core/system`, and sees no login activity on `/core/security`.
 7. The admin turns on 2FA (the test computes the 6-digit code itself, `tests/core/totp.ts`).
 8. After that, the password alone only reaches the code step, a half-finished login doesn't open `/core`, and a wrong code is denied.
 9. The right code gets in, and the log shows all the events above.

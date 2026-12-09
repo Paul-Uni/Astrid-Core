@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { AuditEvent, AuditRow } from "@/core/server/audit";
 
 const LABEL: Record<AuditEvent, string> = {
@@ -23,7 +24,21 @@ function device(ua: string) {
   return [browser, os].filter(Boolean).join(" on ") || "unknown";
 }
 
-export function ActivityLog({ rows, showUser }: { rows: AuditRow[]; showUser: boolean }) {
+/** German country name from the two-letter code: "DE" → "Deutschland". */
+const COUNTRY = new Intl.DisplayNames(["de"], { type: "region" });
+
+/** "Deutschland, Frankfurt am Main"; just the country if the city is unknown; "-" without either. */
+function place(r: AuditRow) {
+  let country: string | null = null;
+  try {
+    country = r.country ? (COUNTRY.of(r.country) ?? r.country) : null;
+  } catch {
+    country = r.country;
+  }
+  return [country, r.city].filter(Boolean).join(", ") || "-";
+}
+
+export function ActivityLog({ rows }: { rows: AuditRow[] }) {
   if (!rows.length) return <p className="text-body-m text-ice/60">Nothing logged yet.</p>;
   return (
     <div className="overflow-x-auto">
@@ -32,8 +47,9 @@ export function ActivityLog({ rows, showUser }: { rows: AuditRow[]; showUser: bo
           <tr>
             <th className="pr-6 pb-2 font-normal">when</th>
             <th className="pr-6 pb-2 font-normal">event</th>
-            {showUser && <th className="pr-6 pb-2 font-normal">user</th>}
+            <th className="pr-6 pb-2 font-normal">user</th>
             <th className="pr-6 pb-2 font-normal">from</th>
+            <th className="pr-6 pb-2 font-normal">location</th>
             <th className="pb-2 font-normal">device</th>
           </tr>
         </thead>
@@ -45,13 +61,47 @@ export function ActivityLog({ rows, showUser }: { rows: AuditRow[]; showUser: bo
                 {LABEL[r.event] ?? r.event}
                 {r.detail && <span className="text-ice/50"> ({r.detail})</span>}
               </td>
-              {showUser && <td className="pr-6 py-1">{r.userName ?? "-"}</td>}
+              <td className="pr-6 py-1">{r.userName ?? "-"}</td>
               <td className="pr-6 py-1">{r.ip}</td>
+              <td className="pr-6 py-1 whitespace-nowrap">{place(r)}</td>
               <td className="py-1 whitespace-nowrap">{device(r.userAgent)}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * "← newer · 16–30 of 74 · older →" under the table. Plain links (?page=n), so
+ * the page number is in the address and survives a reload. The ends are dimmed text.
+ */
+export function Pager({ page, pages, total, size }: { page: number; pages: number; total: number; size: number }) {
+  if (total <= size) return null;
+  const from = (page - 1) * size + 1;
+  const to = Math.min(page * size, total);
+  const link = "core-nav text-ice/85";
+  const off = "text-ice/30";
+  return (
+    <nav aria-label="Login activity pages" className="mt-5 flex items-center gap-6 font-mono text-mono-data">
+      {page > 1 ? (
+        <Link href={`?page=${page - 1}`} scroll={false} className={link}>
+          ← newer
+        </Link>
+      ) : (
+        <span className={off}>← newer</span>
+      )}
+      <span className="text-ice/60">
+        {from}–{to} of {total} · page {page}/{pages}
+      </span>
+      {page < pages ? (
+        <Link href={`?page=${page + 1}`} scroll={false} className={link}>
+          older →
+        </Link>
+      ) : (
+        <span className={off}>older →</span>
+      )}
+    </nav>
   );
 }
