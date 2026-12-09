@@ -2,6 +2,8 @@
 
 > Ziel: Die Website läuft **selbst gehostet** bei mir zu Hause, ist unter `https://astridcore.dev` erreichbar, und das Setup kann später die private Seite (Login → Chat mit Astrid) mittragen.
 > Nebenziel: Dabei verstehen, was passiert, und es in Obsidian (`30 Projects/Website`) mitschreiben.
+>
+> **Stand Dez 2026:** Die Seite läuft jetzt in Docker. Für den Pi selbst gilt [`PI-HANDOFF.md`](PI-HANDOFF.md) (ersetzt Phase 1, 3 und 6 unten); Cloudflare und Rechtliches bleiben hier.
 
 ---
 

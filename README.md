@@ -59,7 +59,7 @@ docker compose run --rm setup npm run core:add paul admin  # once: database + us
 docker compose -f compose.yaml -f compose.local.yaml up --build  # http://localhost:3000
 ```
 
-How all of this works, and why it's built this way: [`docs/CORE.md`](docs/CORE.md).
+How all of this works, and why it's built this way: [`docs/CORE.md`](docs/CORE.md). Putting it on the Raspberry Pi: [`docs/PI-HANDOFF.md`](docs/PI-HANDOFF.md).
 
 ## Project layout
 
@@ -82,7 +82,7 @@ scripts/      core:setup (database), core:add, core:password, core:role, core:de
 docs/materials/  the site's look as plain CSS/HTML for other projects (Blazor etc.), see docs/materials/README.md
 public/       icons and static images served as-is (Next.js needs this name; not the same as src/orbit)
 tests/        Playwright specs and playwright.config.ts
-docs/         DESIGN.md, PRODUCT.md, HOSTING.md, CORE.md and the README screenshot
+docs/         DESIGN.md, PRODUCT.md, HOSTING.md, CORE.md, PI-HANDOFF.md and the README screenshot
 ```
 
 ### What's in the root
