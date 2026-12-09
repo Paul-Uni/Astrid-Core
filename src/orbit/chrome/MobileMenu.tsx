@@ -58,7 +58,7 @@ export function MobileMenu() {
 
           <div className="flex h-11 items-center justify-between">
             <span className="flex items-center gap-2 font-pixel text-pixel-label text-ice">
-              <img src="/logo/astrid-deep.svg" alt="" aria-hidden className="block size-6 [image-rendering:pixelated]" />
+              <img src="/logo/astrid-blue.svg" alt="" aria-hidden className="block size-6 [image-rendering:pixelated]" />
               ASTRID-CORE
             </span>
             <Dialog.Close

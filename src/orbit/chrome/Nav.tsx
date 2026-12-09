@@ -20,8 +20,8 @@ export function Nav() {
           className="group flex items-center gap-2 font-pixel text-pixel-label text-ice"
           aria-label="Astrid-Core home"
         >
-          {/* Astrid logo, deep version. Pixel art: keep it crisp. */}
-          <img src="/logo/astrid-deep.svg" alt="" aria-hidden className="block size-6 [image-rendering:pixelated]" />
+          {/* Astrid logo, blue version. Pixel art: keep it crisp. */}
+          <img src="/logo/astrid-blue.svg" alt="" aria-hidden className="block size-6 [image-rendering:pixelated]" />
           ASTRID-CORE
         </Link>
 

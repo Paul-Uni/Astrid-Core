@@ -9,7 +9,7 @@ Open [`demo.html`](demo.html) in a browser to see everything at once.
 | `astrid-core.css` | Tokens (colors, fonts, glows, timing) + all components. Every class starts with `ac-` |
 | `chromatic-filters.svg` | The RGB-split (chromatic aberration) filters. Paste once into the page |
 | `astrid-core.js` | Optional: switches `.ac-power` panels on when they scroll into view |
-| `logo/` | The Astrid mark in three colours: `astrid-deep.svg` (site default), `astrid-blue.svg`, `astrid-cyan.svg`, plus 64 px PNGs. Pixel art, so scale it with `image-rendering: pixelated` |
+| `logo/` | The Astrid mark in three colours: `astrid-deep.svg` (default of `.ac-logo`), `astrid-blue.svg` (what the site uses), `astrid-cyan.svg`, plus 64 px PNGs. Pixel art, so scale it with `image-rendering: pixelated` |
 | `demo.html` | Every piece in one page, also a copy-paste source for markup |
 
 ## Use it in Blazor
@@ -39,7 +39,7 @@ Tip: wrap pieces you use often in your own Razor components (`<AcPanel Title="â€
 | Tokens | `--ac-*` CSS variables | Change a color once, everything follows |
 | Base | `ac`, `ac--private`, `ac-sky` | Dark background, ice text, cyan focus ring. `ac--private` = the darker core background. `ac-sky` = the public sky gradient |
 | Type | `ac-display`, `ac-heading`, `ac-pixel-label`, `ac-mono-label`, `ac-mono-data`, `ac-section-label` | Pixelify Sans for headings, Space Grotesk for text, JetBrains Mono for data |
-| Logo | `ac-logo` (+ `--blue`, `--cyan`), `ac-mark` (+ `--blue`, `--cyan`) | Astrid pixel mark + wordmark. Deep is the default and what the site uses. `ac-mark` = the mark alone |
+| Logo | `ac-logo` (+ `--blue`, `--cyan`), `ac-mark` (+ `--blue`, `--cyan`) | Astrid pixel mark + wordmark. Deep is the class default; the site uses blue (`ac-logo--blue`). `ac-mark` = the mark alone |
 | Panel | `ac-panel`, `ac-brackets`, `ac-rows` | Glass panel, the four cyan corner brackets, key/value rows |
 | Buttons | `ac-btn` + `ac-btn--ghost` / `ac-btn--core`, `ac-btn--compact` | Ghost = cyan, everyday actions. Core = magenta, **only** for the way into the core |
 | Input | `ac-input` | The boxed login field |

@@ -24,8 +24,8 @@ export function Sidebar({ groups, signOut }: { groups: CoreGroup[]; signOut: Rea
         href="/core"
         className="flex h-16 items-center gap-2.5 px-6 font-pixel text-pixel-label text-ice transition-colors duration-[var(--dur-hover)] hover:text-vex-cyan"
       >
-        {/* Astrid logo, deep version. */}
-        <img src="/logo/astrid-deep.svg" alt="" aria-hidden className="block size-6 [image-rendering:pixelated]" />
+        {/* Astrid logo, blue version. */}
+        <img src="/logo/astrid-blue.svg" alt="" aria-hidden className="block size-6 [image-rendering:pixelated]" />
         ASTRID-CORE
       </Link>
       <div className="flex-1 overflow-y-auto px-3 py-2">
