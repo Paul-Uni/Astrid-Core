@@ -1,6 +1,6 @@
 # Core: how the private side works
 
-> Learning note, written with the code. Phase 1 of the self-hosting plan
+> Learning note, written with the code. Phases 1 and 2 of the self-hosting plan
 > (`docs/HOSTING.md` covers the Pi and Cloudflare side). Each section says
 > **what** it is, **why** it's done this way, and **what the alternatives were**.
 
@@ -14,7 +14,7 @@ Browser ──HTTPS──▶ Cloudflare ──tunnel──▶ cloudflared ──
                                           └──────── docker compose on the Pi ────────┘
 ```
 
-- **Public page (`/`)**: built once at build time, served as a finished HTML file. Same as before.
+- **Public page (`/`)**: rendered per request since phase 2 (each view gets a fresh CSP nonce, section 12a). Its content is the same for everyone.
 - **`/login`**: rendered per request (it checks whether you're already signed in).
 - **`/core/*`**: rendered per request, *only* after the session is verified.
 
@@ -55,14 +55,14 @@ Lifetime: **30-minute idle timeout.** Each use of `/core` pushes the expiry 30 m
 **Why Better Auth (`src/core/server/auth.ts`)?** Hashing, token generation, cookie signing and TOTP are classic places for subtle bugs. Better Auth is a maintained open-source library for exactly that, and it stores everything in *our* database (no third-party login service). What we write ourselves is the readable part: the login flow, the rate limit, the route protection.
 - *Alternatives:* Auth.js (mostly about "Sign in with Google/GitHub"), Lucia (no longer a library, now a tutorial), fully hand-written (great to learn, risky to run), Cloudflare Access (works, but you'd log in on Cloudflare's page instead of your own lock screen).
 
-**Why no sign-up?** `disableSignUp: true`. Accounts are created on the command line by `npm run core:add-user <name>`, so there's no registration form to attack.
+**Why no sign-up?** `disableSignUp: true`. Accounts are created on the command line by `npm run core:add <name>`, so there's no registration form to attack.
 
 ### Password-only, several users (`src/core/server/users.ts`)
 
 The login has no username field: **the password decides who you are.**
 - Every user has their own salted scrypt hash, as usual. On login the server checks the typed password against **every** user's hash (all of them, no early stop, so the timing doesn't hint at anything). The match tells it which user you are.
 - Cost: one scrypt check per user per login, a few ms each. Fine for a handful of accounts.
-- Passwords must be **unique**. `core:add-user` refuses a password that already belongs to someone else. That message only ever appears on your terminal, never on the site.
+- Passwords must be **unique**. `core:add` refuses a password that already belongs to someone else. That message only ever appears on your terminal, never on the site.
 - Trade-off: a guessed password can now hit *any* user, so with 5 users guessing is ~5× easier. Covered by the rate limit and the 16-character minimum.
 - Better Auth itself still needs an email per user, so each user gets an internal one (`<name>@users.astridcore.internal`) that's never shown.
 
@@ -134,8 +134,8 @@ The sidebar is data, not hand-written markup:
 **Roles:** every user has one, stored in the `user` table (`role` column). New users are `member`.
 
 ```bash
-npm run core:add-user paul admin    # new admin, or make an existing user admin (Enter keeps the password)
-npm run core:add-user kitty         # new member (or: new password for kitty)
+npm run core:add paul admin    # new admin, or make an existing user admin (Enter keeps the password)
+npm run core:add kitty         # new member (or: new password for kitty)
 npm run core:users                  # list users, roles, 2FA status
 npm run core:setup                  # only create/update the database tables
 ```
@@ -197,7 +197,7 @@ Commands:
 
 ```bash
 docker compose run --rm setup                                    # database tables + list users
-docker compose run --rm setup npm run core:add-user paul admin   # add user paul / new password
+docker compose run --rm setup npm run core:add paul admin   # add user paul / new password
 docker compose -f compose.yaml -f compose.local.yaml up --build  # local test: http://localhost:3000
 docker compose --profile tunnel up -d                            # on the Pi: web + tunnel
 docker compose logs -f web                                       # watch logs
@@ -216,11 +216,81 @@ docker compose logs -f web                                       # watch logs
 
 ---
 
+## 12. Phase 2: hardening
+
+Phase 1 built the lock. Phase 2 adds three things around it: the browser gets rules (security headers), you get a record (audit log), and the lock gets tested automatically (Playwright).
+
+### 12a. Security headers (`src/core/server/securityHeaders.ts`)
+
+Headers are short lines the server sends *with* every page. The browser reads them and follows them. They cost nothing and they limit the damage if something ever goes wrong elsewhere.
+
+| Header | What it tells the browser | What it protects against |
+| --- | --- | --- |
+| `Content-Security-Policy` | Which sources scripts, styles, images, fonts and connections may come from | An injected `<script>` (XSS) simply doesn't run |
+| `X-Frame-Options: DENY` + CSP `frame-ancestors 'none'` | Never show this site inside a frame on another site | Clickjacking: an invisible copy of `/login` over a fake button |
+| `X-Content-Type-Options: nosniff` | Trust the declared file type, don't guess | A text upload being run as a script |
+| `Referrer-Policy: strict-origin-when-cross-origin` | Links to other sites only see `astridcore.dev`, not the full path | Leaking `/core/...` paths to GitHub/LinkedIn |
+| `Permissions-Policy` | Camera, microphone, location, payment, USB: off | Injected code asking for them |
+| `Cross-Origin-Opener-Policy: same-origin` | Pages opened from here can't reach back into this window | Tab-nabbing tricks |
+| `Strict-Transport-Security` (HSTS) | Only ever use HTTPS for this domain, for a year | Someone downgrading you to plain HTTP on public Wi-Fi |
+
+HSTS and `upgrade-insecure-requests` are only sent when `BETTER_AUTH_URL` starts with `https://`. On `http://localhost` they would only get in the way.
+
+**The CSP and the nonce.** The strict part is `script-src 'self' 'nonce-…' 'strict-dynamic'`. A *nonce* is a random value that `src/proxy.ts` makes **new for every page view**. Next.js stamps it onto its own `<script>` tags. The browser runs a script only if it carries that exact value. An attacker who manages to inject HTML can't know the nonce, so their script is refused. The one inline script of our own (the power-on arm in `src/app/layout.tsx`) reads the nonce and carries it too.
+
+- *Cost:* a nonce must be fresh per request, so the public page is now rendered per request instead of once at build time. On the Pi that's a few milliseconds and nobody will notice. Cloudflare can't cache the HTML any more, but it still caches `/_next/static/*` (the heavy part).
+- *Styles:* `style-src` allows `'unsafe-inline'`, because the stage and panels set many `style={{…}}` values. CSS can't run code, so that's the usual compromise.
+- *Dev mode* additionally allows `eval` (React's error overlay needs it) and the hot-reload websocket.
+- *Alternatives:* a CSP with `'unsafe-inline'` scripts (keeps the page static, but then the CSP barely stops XSS), or hashes/SRI (experimental in Next 16, and Next's inline scripts change per page).
+
+**TLS versions (1.0/1.1 off)** are not set here. TLS ends at Cloudflare, so it's a dashboard switch: SSL/TLS → Edge Certificates → Minimum TLS Version 1.2, TLS 1.3 on (`docs/HOSTING.md`, phase 4). The tunnel between the Pi and Cloudflare always uses TLS 1.3 anyway.
+
+### 12b. Audit log (`src/core/server/audit.ts`)
+
+A table `audit_log` in the same SQLite file. One row per event: time, event, user (if known), IP, browser (user agent, cut to 200 characters), and a short detail.
+
+| Event | When |
+| --- | --- |
+| `login` | Fully signed in. Detail: `password only`, `trusted device`, `totp`, `backup code`, `device trusted` |
+| `password_ok` | Right password, waiting for the 2FA code |
+| `password_fail` | Wrong password (no user, because a wrong password belongs to nobody) |
+| `code_fail` | Wrong 2FA or backup code |
+| `locked_out` | The rate limit stopped an attempt |
+| `logout`, `2fa_on` | Signing out, turning 2FA on |
+
+- **Shown on `/core/security`.** Members see their own rows. Admins see all rows, including failed attempts, so you can spot someone guessing.
+- **Never stored:** passwords, codes, anything typed in the form.
+- **Kept 180 days**, then deleted (checked now and then while writing new rows).
+- The table creates itself on first use (`CREATE TABLE IF NOT EXISTS`), so `core:setup` doesn't change.
+- A failing log write is printed to the server console and otherwise ignored: the log must never block a login.
+- *Why SQLite and not a log file?* It's already there, it's backed up together with the accounts, and the Security page can query it.
+
+### 12c. Tests for the gate (`tests/core/`)
+
+`npm run test:core` builds the site, then Playwright starts it on port 3100 with a **throwaway database** in the system temp folder and two test users (`tests/core/users.ts`). Your `data/core.db` and the dev server on :3000 are never touched.
+
+What the 11 tests check, in order:
+1. Security headers on `/` and `/login`, with a new nonce on every request.
+2. The public page and `/login` load under the CSP without a single violation (the 3D stage reaches `ready`).
+3. Logged out, every `/core` path (even a made-up one) goes to `/login`.
+4. A forged session cookie goes to `/login`.
+5. A wrong password gets only "Access denied.".
+6. A member signs in, gets a 404 on `/core/system`, sees only their own activity.
+7. The admin turns on 2FA (the test computes the 6-digit code itself, `tests/core/totp.ts`).
+8. After that, the password alone only reaches the code step, a half-finished login doesn't open `/core`, and a wrong code is denied.
+9. The right code gets in, and the log shows all the events above.
+10. A backup code works once, the second time it's denied.
+11. Too many failures lock the login, even for the right password.
+
+Run it on Windows: `npm run test:core`. To test the Docker container instead, start it, add the two test users, and run `CORE_TEST_URL=http://localhost:3000 npx playwright test -c tests/core`.
+
+---
+
 ## Status
 
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | Server mode, password-only multi-user login + 2FA + trusted devices, `/core` + sidebar, Docker | ✅ done, tested locally and in Docker |
-| 2 | Security headers + CSP, login audit log, Playwright tests for the gate | next |
-| 3 | Pi setup, tunnel on `beta.astridcore.dev`, GitHub Actions → arm64 image | when the Pi arrives |
+| 2 | Security headers + CSP, login audit log, Playwright tests for the gate | ✅ done (section 12) |
+| 3 | Pi setup, tunnel on `beta.astridcore.dev`, GitHub Actions → arm64 image | next, when the Pi arrives |
 | 4 | Switch `astridcore.dev` to the Pi, retire Cloudflare Pages | after 3 |

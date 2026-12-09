@@ -41,20 +41,21 @@ npm run build      # production build
 npm run typecheck  # TypeScript
 npm run lint       # ESLint
 npm run test       # Playwright (first run: npm run test:install)
+npm run test:core  # build + login-gate tests on :3100 with a throwaway DB
 ```
 
 ### The private side (login)
 
 ```bash
 cp .env.example .env          # then fill in BETTER_AUTH_SECRET
-npm run core:add-user paul admin   # creates the database and admin user "paul" (asks for a password)
+npm run core:add paul admin   # creates the database and admin user "paul" (asks for a password)
 npm run dev                   # log in at http://localhost:3000/login
 ```
 
 ### With Docker (like on the Pi)
 
 ```bash
-docker compose run --rm setup npm run core:add-user paul admin  # once: database + user
+docker compose run --rm setup npm run core:add paul admin  # once: database + user
 docker compose -f compose.yaml -f compose.local.yaml up --build  # http://localhost:3000
 ```
 
@@ -77,7 +78,7 @@ src/
     store/ hooks/ tokens/  scroll + core state, hooks, station data
   core/                 the private side: login, sessions, roles, /core UI (see src/core/README.md)
   proxy.ts              first gate in front of /core
-scripts/      core:setup (database), core:add-user, core:users
+scripts/      core:setup (database), core:add, core:users
 materials/    the site's look as plain CSS/HTML for other projects (Blazor etc.), see materials/README.md
 public/       icons and static images served as-is (Next.js needs this name; not the same as src/orbit)
 tests/        Playwright specs and playwright.config.ts

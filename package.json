@@ -9,9 +9,10 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "playwright test -c tests",
+    "test:core": "next build && playwright test -c tests/core",
     "test:install": "playwright install",
     "core:setup": "node --env-file-if-exists=.env --import tsx scripts/core-setup.ts",
-    "core:add-user": "node --env-file-if-exists=.env --import tsx scripts/core-add-user.ts",
+    "core:add": "node --env-file-if-exists=.env --import tsx scripts/core-add.ts",
     "core:users": "node --env-file-if-exists=.env --import tsx scripts/core-users.ts"
   },
   "dependencies": {

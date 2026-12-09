@@ -21,7 +21,7 @@ import { twoFactor } from "better-auth/plugins";
 const dbPath = resolve(process.env.CORE_DB_PATH ?? "data/core.db");
 mkdirSync(dirname(dbPath), { recursive: true });
 
-const db = new Database(dbPath);
+export const db = new Database(dbPath);
 // WAL: readers don't block the writer. Fine for one process on one disk.
 db.pragma("journal_mode = WAL");
 
@@ -31,13 +31,13 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       // "admin" sees every /core page; "member" only what modules.ts allows.
-      // Set with `npm run core:add-user <name> admin|member`, never from the browser.
+      // Set with `npm run core:add <name> admin|member`, never from the browser.
       role: { type: "string", required: false, defaultValue: "member", input: false },
     },
   },
   emailAndPassword: {
     enabled: true,
-    // Accounts are only created by `npm run core:add-user`. Nobody can register.
+    // Accounts are only created by `npm run core:add`. Nobody can register.
     disableSignUp: true,
     minPasswordLength: 16,
   },

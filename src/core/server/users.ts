@@ -6,7 +6,7 @@ import { auth } from "./auth";
  * Every user still has their own salted scrypt hash. To find who a password
  * belongs to, we check it against *every* user's hash. That's a few ms per
  * user (fine for a handful of accounts) and it means passwords must be unique,
- * which `npm run core:add-user` enforces when it creates or changes one.
+ * which `npm run core:add` enforces when it creates or changes one.
  *
  * Better Auth itself still works with emails, so each user gets an internal
  * address `<name>@users.astridcore.internal` that is never shown anywhere.
