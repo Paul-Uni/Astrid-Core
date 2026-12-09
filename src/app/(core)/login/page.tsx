@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/core/server/session";
-import { LoginStageLoader } from "@/orbit/scene/StageLoader";
+import { LoginStageLoader } from "@/stream/scene/StageLoader";
 import { LoginForm } from "@/core/login/LoginForm";
 
 export const metadata: Metadata = {

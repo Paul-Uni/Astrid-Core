@@ -1,0 +1,46 @@
+import { ButtonCore } from "@/stream/ui/ButtonCore";
+import Link from "next/link";
+import { MobileMenu } from "./MobileMenu";
+import { NavLinks } from "./NavLinks";
+
+export function Nav() {
+  return (
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50">
+      {/* Fade from void(0.9) to transparent, 150px (~9.375rem) tall per DESIGN.md */}
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-38 bg-linear-to-b from-void/90 to-void/0"
+      />
+      <nav
+        aria-label="Primary"
+        className="pointer-events-auto relative flex items-center justify-between px-14 pt-8 max-md:px-5 max-md:pt-4"
+      >
+        <Link
+          href="/"
+          className="group flex items-center gap-2 font-pixel text-pixel-label text-ice"
+          aria-label="Astrid-Core home"
+        >
+          {/* Astrid logo, blue version. Pixel art: keep it crisp. */}
+          <img src="/logo/astrid-blue.svg" alt="" aria-hidden className="block size-6 [image-rendering:pixelated]" />
+          ASTRID-CORE
+        </Link>
+
+        {/* Desktop: section links (fade out on the way to 01, NavLinks) + LOGIN (always) */}
+        <div className="flex items-center gap-6 max-md:hidden">
+          <NavLinks />
+          <ButtonCore href="/login" variant="outline" compact>
+            Login
+          </ButtonCore>
+        </div>
+
+        {/* Phones (Figma Nav/Mobile): LOGIN + menu button; the links live in the menu */}
+        <div className="hidden items-center gap-2.5 max-md:flex">
+          <ButtonCore href="/login" variant="outline" compact>
+            Login
+          </ButtonCore>
+          <MobileMenu />
+        </div>
+      </nav>
+    </header>
+  );
+}
