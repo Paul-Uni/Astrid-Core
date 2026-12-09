@@ -27,12 +27,20 @@ export type CoreGroup = {
   items: CoreItem[];
 };
 
+/**
+ * The /core start page. Not part of a group: the sidebar shows it as the
+ * Home button above Sign out. Everyone who is signed in may see it.
+ */
+export const CORE_HOME = { label: "Home", href: "/core", allow: ["member"] } satisfies CoreItem;
+
+/**
+ * Cookie that remembers the collapsed sidebar (set by the menu button), read by
+ * the /core layout so the first paint already has the right width. Lives here,
+ * not in Sidebar.tsx: a "use client" file can't hand plain values to the server.
+ */
+export const SIDEBAR_COOKIE = "core-sidebar";
+
 export const CORE_GROUPS: CoreGroup[] = [
-  {
-    id: "core",
-    label: "Core",
-    items: [{ label: "Overview", href: "/core", allow: ["member"] }],
-  },
   {
     id: "projects",
     label: "Projects",
@@ -42,8 +50,9 @@ export const CORE_GROUPS: CoreGroup[] = [
     id: "system",
     label: "System",
     items: [
-      { label: "Server", href: "/core/system" },
+      // Security first: everyone has it, Server is admin-only.
       { label: "Security", href: "/core/security", allow: ["member"] },
+      { label: "Server", href: "/core/system" },
     ],
   },
 ];
@@ -64,7 +73,8 @@ export function groupsFor(viewer: Viewer): CoreGroup[] {
 }
 
 /** The registry entry for a page path, if any. */
-export function itemFor(href: string) {
+export function itemFor(href: string): Pick<CoreItem, "allow"> | undefined {
+  if (href === CORE_HOME.href) return CORE_HOME;
   for (const g of CORE_GROUPS) for (const i of g.items) if (i.href === href) return i;
   return undefined;
 }

@@ -22,6 +22,20 @@
   --ac-sky-mid: #3a2a6e;
   --ac-cta-fill: color-mix(in srgb, var(--ac-magenta) 80%, var(--ac-void));
 
+  /* Category palette (charts, category markers; from CAstrid). Never --ac-magenta. */
+  --ac-cat-1: #30c0b7; /* teal */
+  --ac-cat-2: #ee227d; /* hot pink */
+  --ac-cat-3: #498099; /* steel blue */
+  --ac-cat-4: #fd8083; /* salmon */
+  --ac-cat-5: #852467; /* berry */
+  --ac-cat-6: #7fe0d8; /* aqua */
+  --ac-cat-7: #7a2bb0; /* plum */
+  --ac-cat-8: #ffb8a8; /* blush */
+  /* "Current" glow (current page, highlighted numbers) and the pink hover glow */
+  --ac-glow-current: 0 0 0.375rem color-mix(in srgb, var(--ac-ice) 70%, transparent), 0 0 0.875rem color-mix(in srgb, var(--ac-cyan) 35%, transparent);
+  --ac-hot-pink: #ee227d;
+  --ac-glow-hover-pink: 0 0 0.5rem color-mix(in srgb, var(--ac-hot-pink) 60%, transparent);
+
   /* Fonts */
   --ac-font-pixel: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif;
   --ac-font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;

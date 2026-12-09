@@ -19,6 +19,7 @@
   --beam-x: 50%;                  /* stream center */
   --beam-radius: 2.75rem;         /* 44 — half of 88px beam */
   --core-sidebar: 16rem;          /* 256 — /core sidebar width */
+  --core-rail: 4.5rem;            /* 72 — /core sidebar collapsed to its icon rail */
 
   /* Effects */
   --glow-cyan: 0 0 0.375rem color-mix(in srgb, var(--color-vex-cyan) 45%, transparent);
@@ -26,6 +27,15 @@
   --glow-magenta: 0 0 1.5rem color-mix(in srgb, var(--color-magenta-core) 60%, transparent);
   --glow-magenta-hover: 0 0 2.25rem color-mix(in srgb, var(--color-magenta-core) 75%, transparent);
   --glow-magenta-gate: 0 0 1.75rem color-mix(in srgb, var(--color-magenta-core) 55%, transparent);
+  /* /core sidebar: current page (same glow as CAstrid's highlighted period
+     numbers, its --glow-period) and the hover glow in hot pink. Text uses the
+     text-shadow, icons the drop-shadow filter, the page marker the box glow. */
+  --glow-current: 0 0 0.375rem color-mix(in srgb, var(--color-ice) 70%, transparent),
+    0 0 0.875rem color-mix(in srgb, var(--color-vex-cyan) 35%, transparent);
+  --glow-current-icon: drop-shadow(0 0 0.25rem color-mix(in srgb, var(--color-vex-cyan) 60%, transparent));
+  --glow-hover-pink: 0 0 0.5rem color-mix(in srgb, var(--color-hot-pink) 60%, transparent);
+  --glow-hover-pink-icon: drop-shadow(0 0 0.25rem color-mix(in srgb, var(--color-hot-pink) 60%, transparent));
+  --glow-hover-pink-box: 0 0 0.375rem color-mix(in srgb, var(--color-hot-pink) 60%, transparent);
   /* Button/Core fill: magenta-core deepened toward void so ice text passes AA (≈4.9:1). */
   --cta-fill: color-mix(in srgb, var(--color-magenta-core) 80%, var(--color-void));
   --panel-bg: color-mix(in srgb, var(--color-void) 62%, transparent);
@@ -39,6 +49,11 @@
   --dur-ui: 240ms;
   /* Color fade-in on the login arrow button: plain ease over this, so it reads as a fade. */
   --dur-fade: 200ms;
+
+  /* /core background glow (.core-glow): peak magenta strength and one breath
+     (in or out). 3.5s each way = the 7s idle heartbeat of the core at 05. */
+  --core-glow-strength: 22%;
+  --core-breath: 3.5s;
 }
 
 /* ---------- Tailwind v4 @theme bridge ---------- */
@@ -65,6 +80,18 @@
   /* Private side (/core): one step darker than void (PRODUCT.md: "private side darker"). */
   --color-core-void: #03040e;
 
+  /* Category palette (from the CAstrid mockup, for charts and category markers
+     inside /core). Never magenta-core: magenta stays the way into the core. */
+  --color-hot-pink: #ee227d; /* CAstrid's hot pink (= cat-2): /core hover glow */
+  --color-cat-1: #30c0b7; /* teal */
+  --color-cat-2: var(--color-hot-pink);
+  --color-cat-3: #498099; /* steel blue */
+  --color-cat-4: #fd8083; /* salmon */
+  --color-cat-5: #852467; /* berry */
+  --color-cat-6: #7fe0d8; /* aqua */
+  --color-cat-7: #7a2bb0; /* plum */
+  --color-cat-8: #ffb8a8; /* blush */
+
   /* font families (bound to next/font variables set on <html>) */
   --font-pixel: var(--font-pixelify-sans), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
@@ -88,6 +115,9 @@
   --text-pixel-label: 1rem;            /* 16 */
   --text-pixel-label--line-height: 1.2;
   --text-pixel-label--letter-spacing: 0.08em;
+  --text-pixel-title: 1.25rem;          /* 20 — "// CORE" in the /core sidebar, a bit taller than the menu icon */
+  --text-pixel-title--line-height: 1.2;
+  --text-pixel-title--letter-spacing: 0.08em;
   --text-mono-label: 0.8125rem;        /* 13 */
   --text-mono-label--line-height: 1.4;
   --text-mono-label--letter-spacing: 0.12em;
@@ -193,6 +223,70 @@ html[data-lean] *::after {
       var(--color-sky-mid) 72%,
       var(--color-void) 100%
     );
+}
+
+/* /core shell: the sidebar's current width, which the page beside it follows.
+   Switched by the menu button (data-sidebar on #core-shell). */
+@utility core-shell {
+  --core-nav: var(--core-sidebar);
+  &[data-sidebar="collapsed"] {
+    --core-nav: var(--core-rail);
+  }
+}
+
+/* /core sidebar entries: the current page glows (ice + cyan halo); hover turns
+   any entry, the current one too, dusk-pink with a hot-pink glow. Hover only
+   on real pointers. Hover comes last so it wins over the current glow. */
+@utility core-nav {
+  transition:
+    color var(--dur-hover) var(--ease-out),
+    text-shadow var(--dur-hover) var(--ease-out);
+  & svg {
+    transition:
+      filter var(--dur-hover) var(--ease-out),
+      width var(--dur-ui) var(--ease-out),
+      height var(--dur-ui) var(--ease-out);
+  }
+  &[aria-current] {
+    color: var(--color-ice);
+    text-shadow: var(--glow-current);
+  }
+  &[aria-current] svg {
+    filter: var(--glow-current-icon);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      color: var(--color-dusk-pink);
+      text-shadow: var(--glow-hover-pink);
+    }
+    &:hover svg {
+      filter: var(--glow-hover-pink-icon);
+    }
+  }
+}
+
+/* /core background glow: the 05 Contact core's magenta, much fainter, rising
+   from below the content area (centered right of the sidebar). It breathes
+   at the core's idle heartbeat (--core-breath). Opacity only, so it's cheap.
+   Reduced motion: the animation is cut and it rests at its middle value. */
+@utility core-glow {
+  background: radial-gradient(
+    ellipse 75% 70% at calc(50% + var(--core-sidebar) / 2) 100%,
+    color-mix(in srgb, var(--color-magenta-core) var(--core-glow-strength), transparent),
+    color-mix(in srgb, var(--color-magenta-core) calc(var(--core-glow-strength) * 0.35), transparent) 40%,
+    transparent 80%
+  );
+  opacity: 0.8;
+  animation: core-breath var(--core-breath) var(--ease-in-out) infinite alternate;
+}
+
+@keyframes core-breath {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* ---------- Panel power-on (PanelPowerOn) ----------
