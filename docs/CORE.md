@@ -156,6 +156,8 @@ A whole database in **one file**, no database server. Tables (created by `npm ru
 
 - Backup = copy the file. Gitignored.
 - *Alternative:* Postgres: needed for many users/servers, overkill for one user on a Pi.
+- **Readable ids** (`advanced.database.generateId: "serial"` in `auth.ts`): every table counts up, so `user` 1 is the first user you added, and `session.userId = 1` means that user at a glance. Ids aren't secrets: nobody can do anything with "user 2". The secret is the session `token`, which stays long and random. Better Auth's default is 32 random characters per id, which is useful for big apps that merge data from several places, but not needed here.
+- A database from before this switch (text ids) can't be mixed with the new one. `core:setup`, `core:add` and `core:users` refuse it with a clear message: rename the old file, run `core:setup`, re-add the users and set up 2FA again.
 
 ---
 

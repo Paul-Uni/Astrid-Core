@@ -49,6 +49,9 @@ export const auth = betterAuth({
     updateAge: 60,
   },
   advanced: {
+    // Readable ids: every table counts up (user 1, 2, 3 …) instead of 32 random
+    // characters. Ids aren't secrets; the session *token* is, and that stays random.
+    database: { generateId: "serial" },
     cookiePrefix: "core",
     // Secure cookies are only sent over HTTPS (browsers also allow them on localhost).
     useSecureCookies: process.env.NODE_ENV === "production",

@@ -1,10 +1,18 @@
 /** Shared helpers for the core:* scripts. */
 import { createInterface } from "node:readline";
 import { getMigrations } from "better-auth/db/migration";
-import { auth } from "../src/core/server/auth";
+import { auth, db } from "../src/core/server/auth";
 
 /** Create missing tables/columns. Safe to run any number of times. */
 export async function migrate() {
+  // Databases from before the switch to readable ids (Dec 2026) use random text ids,
+  // which don't mix with the new numbered rows. Start those over (docs/CORE.md, section 8).
+  const idType = (db.prepare(`SELECT type FROM pragma_table_info('user') WHERE name = 'id'`).get() as { type?: string } | undefined)?.type;
+  if (idType && idType.toLowerCase() !== "integer") {
+    throw new Error(
+      "This database still uses the old random ids. Move it out of the way (e.g. rename data/core.db to data/core.old.db), then run this command again and re-add your users.",
+    );
+  }
   const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
   if (!toBeCreated.length && !toBeAdded.length) return false;
   await runMigrations();
