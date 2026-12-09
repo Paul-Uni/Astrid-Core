@@ -12,7 +12,7 @@ run(async () => {
   const ctx = await auth.$context;
   const users = await ctx.internalAdapter.listUsers();
   if (!users.length) {
-    console.log("No users yet. Add one with:  npm run core:add-user <name> [admin|member]");
+    console.log("No users yet. Add one with:  npm run core:add <name> [admin|member]");
     return;
   }
   console.table(

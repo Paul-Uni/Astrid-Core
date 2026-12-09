@@ -45,7 +45,7 @@ The login page also uses a few shared building blocks from `src/orbit` (the butt
 ```bash
 npm run test:core                   # build + Playwright tests for the login gate (own test DB)
 npm run core:setup                  # create/update the database tables (safe to re-run)
-npm run core:add-user paul admin    # add a user, or change role/password of an existing one
+npm run core:add paul admin    # add a user, or change role/password of an existing one
 npm run core:users                  # list users, roles, 2FA status
 ```
 

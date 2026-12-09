@@ -55,14 +55,14 @@ Lifetime: **30-minute idle timeout.** Each use of `/core` pushes the expiry 30 m
 **Why Better Auth (`src/core/server/auth.ts`)?** Hashing, token generation, cookie signing and TOTP are classic places for subtle bugs. Better Auth is a maintained open-source library for exactly that, and it stores everything in *our* database (no third-party login service). What we write ourselves is the readable part: the login flow, the rate limit, the route protection.
 - *Alternatives:* Auth.js (mostly about "Sign in with Google/GitHub"), Lucia (no longer a library, now a tutorial), fully hand-written (great to learn, risky to run), Cloudflare Access (works, but you'd log in on Cloudflare's page instead of your own lock screen).
 
-**Why no sign-up?** `disableSignUp: true`. Accounts are created on the command line by `npm run core:add-user <name>`, so there's no registration form to attack.
+**Why no sign-up?** `disableSignUp: true`. Accounts are created on the command line by `npm run core:add <name>`, so there's no registration form to attack.
 
 ### Password-only, several users (`src/core/server/users.ts`)
 
 The login has no username field: **the password decides who you are.**
 - Every user has their own salted scrypt hash, as usual. On login the server checks the typed password against **every** user's hash (all of them, no early stop, so the timing doesn't hint at anything). The match tells it which user you are.
 - Cost: one scrypt check per user per login, a few ms each. Fine for a handful of accounts.
-- Passwords must be **unique**. `core:add-user` refuses a password that already belongs to someone else. That message only ever appears on your terminal, never on the site.
+- Passwords must be **unique**. `core:add` refuses a password that already belongs to someone else. That message only ever appears on your terminal, never on the site.
 - Trade-off: a guessed password can now hit *any* user, so with 5 users guessing is ~5× easier. Covered by the rate limit and the 16-character minimum.
 - Better Auth itself still needs an email per user, so each user gets an internal one (`<name>@users.astridcore.internal`) that's never shown.
 
@@ -134,8 +134,8 @@ The sidebar is data, not hand-written markup:
 **Roles:** every user has one, stored in the `user` table (`role` column). New users are `member`.
 
 ```bash
-npm run core:add-user paul admin    # new admin, or make an existing user admin (Enter keeps the password)
-npm run core:add-user kitty         # new member (or: new password for kitty)
+npm run core:add paul admin    # new admin, or make an existing user admin (Enter keeps the password)
+npm run core:add kitty         # new member (or: new password for kitty)
 npm run core:users                  # list users, roles, 2FA status
 npm run core:setup                  # only create/update the database tables
 ```
@@ -197,7 +197,7 @@ Commands:
 
 ```bash
 docker compose run --rm setup                                    # database tables + list users
-docker compose run --rm setup npm run core:add-user paul admin   # add user paul / new password
+docker compose run --rm setup npm run core:add paul admin   # add user paul / new password
 docker compose -f compose.yaml -f compose.local.yaml up --build  # local test: http://localhost:3000
 docker compose --profile tunnel up -d                            # on the Pi: web + tunnel
 docker compose logs -f web                                       # watch logs

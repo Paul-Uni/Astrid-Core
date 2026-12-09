@@ -31,13 +31,13 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       // "admin" sees every /core page; "member" only what modules.ts allows.
-      // Set with `npm run core:add-user <name> admin|member`, never from the browser.
+      // Set with `npm run core:add <name> admin|member`, never from the browser.
       role: { type: "string", required: false, defaultValue: "member", input: false },
     },
   },
   emailAndPassword: {
     enabled: true,
-    // Accounts are only created by `npm run core:add-user`. Nobody can register.
+    // Accounts are only created by `npm run core:add`. Nobody can register.
     disableSignUp: true,
     minPasswordLength: 16,
   },

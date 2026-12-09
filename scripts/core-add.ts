@@ -1,12 +1,12 @@
 /**
- * npm run core:add-user <name> [admin|member]
+ * npm run core:add <name> [admin|member]
  *
- *   npm run core:add-user paul admin     new admin "paul" (asks for a password)
- *   npm run core:add-user kitty          new member "kitty"
- *   npm run core:add-user kitty admin    existing user: change role, optionally the password
- *   npm run core:add-user kitty          existing user: set a new password
+ *   npm run core:add paul admin     new admin "paul" (asks for a password)
+ *   npm run core:add kitty          new member "kitty"
+ *   npm run core:add kitty admin    existing user: change role, optionally the password
+ *   npm run core:add kitty          existing user: set a new password
  *
- * Docker: docker compose run --rm setup npm run core:add-user paul admin
+ * Docker: docker compose run --rm setup npm run core:add paul admin
  *
  * The login is password-only: the password decides who you are
  * (src/core/server/users.ts). So every password must be unique; this script
@@ -22,7 +22,7 @@ type Role = (typeof ROLES)[number];
 
 run(async () => {
   const [name, roleArg] = process.argv.slice(2).map((a) => a.trim());
-  if (!name) throw new Error("Usage: npm run core:add-user <name> [admin|member]");
+  if (!name) throw new Error("Usage: npm run core:add <name> [admin|member]");
   if (!/^[a-z0-9_-]{2,32}$/i.test(name)) throw new Error("Name: 2–32 letters, digits, - or _.");
   if (roleArg !== undefined && !ROLES.includes(roleArg as Role)) throw new Error("Role must be admin or member.");
   const role = roleArg as Role | undefined;
