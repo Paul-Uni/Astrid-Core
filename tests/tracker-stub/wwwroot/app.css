@@ -1,0 +1,4 @@
+/* color-scheme must match the shell (dark), or the browser paints the frame
+   white behind a transparent page. */
+:root { color-scheme: dark; }
+body { font-family: system-ui, sans-serif; color: #e8ecff; background: transparent; }

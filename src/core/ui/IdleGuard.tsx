@@ -14,6 +14,8 @@ const EVENTS = ["pointerdown", "keydown", "wheel", "touchstart", "mousemove"] as
  *   minutes so the session stays alive even without page loads.
  * - After 30 min without any activity it signs you out and goes to /login,
  *   so private content doesn't stay on screen.
+ * - An app in a frame (Tracker) can't fire these events here, so it posts a
+ *   { type: "core:activity" } message instead; it counts the same.
  */
 export function IdleGuard() {
   const lastActivity = useRef(0);
@@ -36,6 +38,10 @@ export function IdleGuard() {
       }
     };
     EVENTS.forEach((e) => window.addEventListener(e, onActivity, { passive: true }));
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin === window.location.origin && e.data?.type === "core:activity") onActivity();
+    };
+    window.addEventListener("message", onMessage);
 
     const timer = window.setInterval(() => {
       if (Date.now() - lastActivity.current > IDLE_MS) {
@@ -46,6 +52,7 @@ export function IdleGuard() {
 
     return () => {
       EVENTS.forEach((e) => window.removeEventListener(e, onActivity));
+      window.removeEventListener("message", onMessage);
       window.clearInterval(timer);
     };
   }, [router]);

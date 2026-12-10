@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/core/tracker/app/" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <ImportMap />
+    <HeadOutlet />
+</head>
+<body>
+    <Routes />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script>
+        // Tell the Astrid-Core shell "still working" so its 30-minute idle
+        // timer doesn't sign you out while you only click inside the frame.
+        for (const e of ["pointerdown", "keydown"])
+            addEventListener(e, () => parent.postMessage({ type: "core:activity" }, location.origin), { passive: true });
+    </script>
+</body>
+</html>

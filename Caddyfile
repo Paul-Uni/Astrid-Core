@@ -1,0 +1,49 @@
+# Caddy: the doorman in front of everything (docs/CORE.md, "Apps inside /core").
+# Cloudflare Tunnel → caddy:80 → the website (web:3000) or an app (Tracker).
+# TLS ends at Cloudflare, so Caddy listens on plain HTTP inside Docker only.
+{
+	# No admin API: the config only changes by restarting the container.
+	admin off
+}
+
+:80 {
+	# The gate route is only for Caddy. Browsers get a plain 404.
+	handle /core/gate/* {
+		respond 404
+	}
+
+	# Later: the MAUI app talks to the Tracker Api here, with its own device
+	# token and without a browser session. Keep this path free in Next.
+	# handle /core/tracker/api/* {
+	# 	reverse_proxy tracker-api:8080
+	# }
+
+	# Tracker (CAstrid.Web). Every request, the start of the live WebSocket
+	# included, first asks Next "is this browser signed in and allowed to see Tracker?".
+	handle /core/tracker/app/* {
+		# `route` keeps these steps in the order written. Without it Caddy sorts
+		# them itself and runs forward_auth first, so the delete below would
+		# throw away the name Next just vouched for.
+		route {
+			request_header -X-Core-User # throw away a name the browser made up
+			request_header -X-Core-Secret
+			forward_auth web:3000 {
+				uri /core/gate/tracker # 200 + X-Core-User, else 401/404 goes back to the browser
+				copy_headers X-Core-User # the name Next vouches for
+				# The question to Next is a plain request, even when the browser
+				# is opening the live WebSocket. Without these two lines Caddy
+				# tries to open a WebSocket to Next too, Next hangs up, the
+				# browser gets a 502 and Blazor quietly falls back to long polling.
+				header_up -Connection
+				header_up -Upgrade
+			}
+			request_header X-Core-Secret {env.CORE_APP_SECRET}
+			reverse_proxy tracker-web:8080
+		}
+	}
+
+	# Everything else: the website, as before.
+	handle {
+		reverse_proxy web:3000
+	}
+}

@@ -197,7 +197,7 @@ Hardening in `compose.yaml` and the image:
 | `read_only: true` | The container's filesystem is read-only; only `/data` (database) and two tmpfs scratch dirs are writable |
 | `cap_drop: [ALL]` | Drops all Linux "capabilities" (special kernel privileges). A web server needs none |
 | `no-new-privileges` | Nothing inside can gain more rights later (e.g. via setuid binaries) |
-| no `ports:` on `web` | On the Pi, nothing on your network can reach the server directly; only the tunnel container can (`http://web:3000`) |
+| no `ports:` on `web` | On the Pi, nothing on your network can reach the server directly; only Caddy can (`http://web:3000`), and only the tunnel reaches Caddy (section 13) |
 | volume `core-data` | The database survives rebuilds and updates |
 
 Commands:
@@ -206,11 +206,11 @@ Commands:
 docker compose run --rm setup                                    # database tables + list users
 docker compose run --rm setup npm run core:add paul admin   # add user paul (core:password, core:role, core:delete work the same way)
 docker compose -f compose.yaml -f compose.local.yaml up --build  # local test: http://localhost:3000
-docker compose --profile tunnel up -d                            # on the Pi: web + tunnel
+docker compose --profile tunnel up -d                            # on the Pi: web + caddy + tunnel
 docker compose logs -f web                                       # watch logs
 ```
 
-`compose.local.yaml` only adds `127.0.0.1:3000:3000`: published on your PC's localhost, not to the Wi-Fi.
+`compose.local.yaml` only publishes Caddy on `127.0.0.1:3000`: your PC's localhost, not the Wi-Fi. It goes through Caddy like the tunnel does, so `/core/tracker` behaves the same as on the Pi.
 
 ---
 
@@ -295,11 +295,73 @@ Run it on Windows: `npm run test:core`. To test the Docker container instead, st
 
 ---
 
+## 13. Apps inside /core: Tracker behind Caddy
+
+Tracker (CAstrid.Web, a Blazor Server app) is its own program in its own container. Astrid-Core shows it in a frame at `/core/tracker`, so the sidebar, login and 2FA exist only once.
+
+**Who does what.** Caddy is a small web server that sits between the tunnel and everything else (`Caddyfile`, about 40 lines with comments).
+
+```
+Cloudflare Tunnel → caddy:80 ─┬─ /core/tracker/app/*  → asks web:3000/core/gate/tracker, then → tracker-web:8080
+                              └─ everything else      → web:3000 (the website, as before)
+```
+
+1. The browser opens `/core/tracker`. That's a normal Next page: `requireAccess()`, then an `<iframe src="/core/tracker/app/">`.
+2. Every request inside the frame goes to `/core/tracker/app/...`. Caddy first asks Next "may this browser in?" (`forward_auth` → `/core/gate/tracker`, `src/app/(core)/core/gate/[app]/route.ts`). Next checks the session and `canSee()` with the `Tracker` entry in `modules.ts` (marked `app: true`).
+3. Next says 200 plus `X-Core-User: <name>`, or 401/404. On 200, Caddy forwards the request to Tracker with that name and the shared secret `CORE_APP_SECRET`. Otherwise the browser gets Next's answer and Tracker never sees the request.
+4. Tracker only believes `X-Core-User` when `X-Core-Secret` matches. Without it: 403. Its pages send their own CSP with `frame-ancestors 'self'`.
+
+Next never carries Tracker's traffic, so its CSP, `X-Frame-Options` and matcher don't get in the way. `proxy.ts` is unchanged.
+
+### 13a. What the spike found (10 Dec 2026)
+
+Tested with a bare Blazor Server stub (`tests/tracker-stub/`) behind Caddy 2.10.2 and the production Next build.
+
+| Check | Result |
+| --- | --- |
+| Tracker shows in the frame, no CSP errors | ✅ |
+| Blazor's live connection is a real WebSocket (status 101), no long polling | ✅ after fix 2 below |
+| A click inside Tracker reaches the screen | ✅ 1.3 ms median on one machine. From a phone over the tunnel: still to check on the Pi |
+| A forged `X-Core-User` from the browser is ignored | ✅ after fix 1 below |
+| Signed out: `/core/tracker/app/` → `/login` | ✅ |
+| Member without access: 404 on `/core/tracker` and on the app | ✅ |
+| `/core/gate/tracker` from outside → 404 | ✅ |
+| Tracker without the secret (another container) → 403 | ✅ |
+| Signing out in the shell closes Tracker's live connection | ✅ the page leaves, so the frame and its WebSocket close |
+| Clicks in the frame keep the 30-minute idle timer alive | ✅ the stub posts `core:activity`, `IdleGuard` counts it |
+
+Three things that were wrong in the first sketch, and are fixed in the `Caddyfile`:
+
+1. **Caddy reorders directives.** Written plainly, Caddy runs `forward_auth` *before* `request_header -X-Core-User`, so it deleted the name Next had just vouched for, and Tracker saw nobody. Wrapping the steps in `route { }` keeps them in the written order.
+2. **WebSocket through `forward_auth`.** The browser's WebSocket request carries `Upgrade: websocket`. Caddy copied that into its question to Next, tried to open a WebSocket to Next, Next hung up, the browser got a 502, and Blazor *silently* fell back to long polling. It still worked, which is why it's easy to miss. `header_up -Connection` and `header_up -Upgrade` make the question a plain request. The test checks for this.
+3. **Caddy needs one privilege.** With `cap_drop: [ALL]` the Caddy image doesn't even start ("operation not permitted"): its program file asks for `NET_BIND_SERVICE`. `compose.yaml` gives it back that one.
+
+Two things for CAstrid.Web to copy from the stub:
+
+- `color-scheme: dark` on `:root`. Without it the browser paints the frame **white** behind the app's transparent page, because the shell is dark and the frame isn't.
+- Path base `/core/tracker/app` (`UsePathBase` + `<base href="/core/tracker/app/">`), the secret check, the user from `X-Core-User`, the CSP, and the `core:activity` message. All in `tests/tracker-stub/Program.cs` and `Components/App.razor`, about 40 lines.
+
+**Known gap, accepted.** The check happens when a request starts. Blazor's WebSocket stays open, so if the session ends *somewhere else* (signed out in another tab, user deleted), an already open Tracker keeps working until the frame reloads. The shell's next keep-alive ping (at most 4 minutes of activity) sends that tab to `/login`, which closes it. Fine for a household; a fortress would re-check inside Tracker.
+
+**Later: the MAUI app.** It has no browser session, so it will get its own Caddy block for `/core/tracker/api/*` without `forward_auth`, and the Api checks a per-device token. The block is already in the `Caddyfile` as a comment; keep that path free in Next.
+
+### 13b. Try it on your PC
+
+```bash
+# .env needs CORE_APP_SECRET (openssl rand -base64 32)
+docker compose -f compose.yaml -f compose.local.yaml -f tests/tracker-stub/compose.yaml up --build
+```
+
+Open http://localhost:3000/core/tracker as an admin. Checks: `tests/tracker-stub/README.md`.
+
+---
+
 ## Status
 
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | Server mode, password-only multi-user login + 2FA + trusted devices, `/core` + sidebar, Docker | ✅ done, tested locally and in Docker |
 | 2 | Security headers + CSP, login audit log, Playwright tests for the gate | ✅ done (section 12) |
+| Apps | Caddy in front, Tracker in a frame at `/core/tracker` | ✅ spike done with a stub (section 13); CAstrid.Web next |
 | 3 | Pi setup, tunnel on `beta.astridcore.dev`, GitHub Actions → arm64 image | next, when the Pi arrives |
 | 4 | Switch `astridcore.dev` to the Pi, retire Cloudflare Pages | after 3 |

@@ -10,13 +10,17 @@
  *   name ("kitty"). Without `allow`, only admins see it (private by default).
  *   Admins always see everything.
  *
+ * - `app: true` marks a page that only frames a separate app (its own container,
+ *   e.g. Tracker). Caddy asks /core/gate/<name> before it lets a request through
+ *   to that app (src/app/(core)/core/gate/[app]/route.ts, docs/CORE.md).
+ *
  * The sidebar only hides links. The real check is requireAccess() at the top
  * of each page (src/core/server/session.ts): without access, the page is a 404.
  */
 export type Role = "admin" | "member";
 export type Access = Role | (string & {});
 
-type Base = { label: string; allow?: Access[] };
+type Base = { label: string; allow?: Access[]; app?: boolean };
 export type CoreItem =
   | (Base & { href: `/core${string}`; planned?: never })
   | (Base & { planned: true; href?: never });
@@ -44,7 +48,10 @@ export const CORE_GROUPS: CoreGroup[] = [
   {
     id: "projects",
     label: "Projects",
-    items: [{ label: "Astrid", planned: true }],
+    items: [
+      { label: "Astrid", planned: true },
+      { label: "Tracker", href: "/core/tracker", app: true },
+    ],
   },
   {
     id: "system",
@@ -73,7 +80,7 @@ export function groupsFor(viewer: Viewer): CoreGroup[] {
 }
 
 /** The registry entry for a page path, if any. */
-export function itemFor(href: string): Pick<CoreItem, "allow"> | undefined {
+export function itemFor(href: string): Pick<CoreItem, "allow" | "app"> | undefined {
   if (href === CORE_HOME.href) return CORE_HOME;
   for (const g of CORE_GROUPS) for (const i of g.items) if (i.href === href) return i;
   return undefined;

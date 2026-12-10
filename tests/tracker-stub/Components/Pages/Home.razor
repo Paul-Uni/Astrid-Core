@@ -1,0 +1,22 @@
+@page "/"
+@rendermode InteractiveServer
+
+<PageTitle>Tracker stub</PageTitle>
+
+<h1>Tracker stub</h1>
+<p>Signed in as <strong id="user">@UserName</strong></p>
+<p>Clicks: <span id="count">@count</span></p>
+<button id="click" @onclick="() => count++">Click</button>
+
+@code {
+    private int count;
+
+    // Read from the X-Core-User header during the first (server) render, then
+    // carried over to the live connection, which has no HTTP request of its own.
+    [PersistentState] public string? UserName { get; set; }
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    protected override void OnInitialized() =>
+        UserName ??= HttpContext?.Items["CoreUser"] as string;
+}

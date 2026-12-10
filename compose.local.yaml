@@ -1,7 +1,8 @@
 # Local testing only (your PC). Opens the site on http://localhost:3000,
 # bound to 127.0.0.1 so other devices on the Wi-Fi can't reach it.
+# Goes through Caddy like the tunnel does, so /core/tracker works the same way.
 #   docker compose -f compose.yaml -f compose.local.yaml up --build
 services:
-  web:
+  caddy:
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3000:80"
