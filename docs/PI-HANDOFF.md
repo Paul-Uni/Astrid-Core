@@ -111,6 +111,7 @@ nano .env
 | `BETTER_AUTH_SECRET` | a **new** one: `openssl rand -base64 32` | Signs cookies and encrypts the 2FA secrets. Never reuse the one from your PC. Losing it means everyone must set up 2FA again. |
 | `BETTER_AUTH_URL` | `https://astridcore.dev` | The public address. Because it starts with `https`, the app also turns on HSTS and secure cookies. |
 | `CORE_DB_PATH` | leave as is | compose overrides it with `/data/core.db` anyway. |
+| `CORE_APP_SECRET` | a new one: `openssl rand -base64 32` | Caddy sends it to Tracker with every request, so Tracker knows the user name came through the login gate. Tracker's own `.env` needs the same value. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | fill in at step 7 | Lets the tunnel container log in to Cloudflare. |
 
 Write `BETTER_AUTH_SECRET` down in your password manager. It is the one value
@@ -153,8 +154,9 @@ In the Cloudflare dashboard:
    name `astrid-pi`.
 2. On the install page choose **Docker**. Do not run the command it shows;
    just copy the long token after `--token` into `CLOUDFLARE_TUNNEL_TOKEN` in `.env`.
-3. **Public hostname**: `astridcore.dev`, service **HTTP**, URL **`web:3000`**.
-   (`web` is the container's name inside the compose network, not `localhost`.)
+3. **Public hostname**: `astridcore.dev`, service **HTTP**, URL **`caddy:80`**.
+   (`caddy` is the container's name inside the compose network, not `localhost`.
+   Caddy hands each request to the website or to Tracker, see `Caddyfile`.)
 4. Optional: `www.astridcore.dev` → same service, plus a Redirect Rule to
    `astridcore.dev`.
 5. Remove old DNS records for the domain that point to Cloudflare Pages or an

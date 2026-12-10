@@ -1,0 +1,16 @@
+# Adds the Tracker stub as tracker-web, for testing the Caddy route on your PC
+# before CAstrid.Web exists in Docker (tests/tracker-stub/README.md):
+#   docker compose -f compose.yaml -f compose.local.yaml -f tests/tracker-stub/compose.yaml up --build
+services:
+  tracker-web:
+    build: tests/tracker-stub
+    environment:
+      CORE_APP_SECRET: ${CORE_APP_SECRET:?set CORE_APP_SECRET in .env}
+    # No ports: only Caddy reaches it (tracker-web:8080).
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

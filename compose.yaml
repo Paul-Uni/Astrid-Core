@@ -5,6 +5,9 @@
 #   docker compose run --rm setup              create tables / set the owner password
 #
 # Local test on your PC: add compose.local.yaml (opens localhost:3000), see docs/CORE.md.
+#
+# The tunnel talks to Caddy, and Caddy hands each request to the website or to
+# an app (Tracker). Rules: ./Caddyfile.
 
 services:
   web:
@@ -16,12 +19,31 @@ services:
     volumes:
       - core-data:/data
     # No `ports:` here on purpose. Nothing on the Pi's network can reach the
-    # server directly; only the tunnel container talks to it (web:3000).
+    # server directly; only Caddy talks to it (web:3000).
     read_only: true            # the container's filesystem is read-only...
     tmpfs:
       - /tmp
       - /app/.next/cache       # ...except scratch space Next may use
     cap_drop: [ALL]            # drop every Linux privilege; a web server needs none
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    environment:
+      CORE_APP_SECRET: ${CORE_APP_SECRET:?set CORE_APP_SECRET in .env}   # Caddy → apps, proves the request came through the gate
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - web
+    # No `ports:` either: only the tunnel reaches Caddy (caddy:80).
+    read_only: true
+    tmpfs:
+      - /data                  # Caddy's scratch folders; it keeps nothing worth saving
+      - /config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]  # the one privilege Caddy needs, else it won't even start
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
@@ -32,7 +54,7 @@ services:
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}   # from .env; only needed with --profile tunnel
     depends_on:
-      - web
+      - caddy
     read_only: true
     cap_drop: [ALL]
     security_opt:
