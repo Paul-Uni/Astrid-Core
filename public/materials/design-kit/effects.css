@@ -1,0 +1,54 @@
+/* ==========================================================================
+   Astrid-Core design kit: effects for showpiece pages (optional).
+   The RGB split and the CRT power-on belong to the public website. Apps inside
+   the /core frame don't use them: motion belongs to the frame (GUIDE.md, rule 5).
+   Load after astrid-core.css. Needs chromatic-filters.svg pasted into the page,
+   and astrid-core.js for the power-on.
+   ========================================================================== */
+
+/* ---------- Chromatic aberration (RGB split) ----------
+   .ac-chromatic → a constant light split (e.g. on a logo or heading)
+   .ac-glitch    → a 0.4s glitch that cuts between offsets, then settles */
+.ac-chromatic { filter: url(#ac-ca-5); }
+.ac-glitch { animation: ac-glitch 400ms linear backwards; }
+@keyframes ac-glitch {
+  0%  { opacity: 0;   filter: url(#ac-ca-1); animation-timing-function: steps(1, end); }
+  12% { opacity: 0.7; filter: url(#ac-ca-2); animation-timing-function: steps(1, end); }
+  26% { opacity: 1;   filter: url(#ac-ca-3); animation-timing-function: steps(1, end); }
+  42% { filter: url(#ac-ca-1); animation-timing-function: steps(1, end); }
+  58% { filter: url(#ac-ca-4); animation-timing-function: steps(1, end); }
+  76% { filter: url(#ac-ca-5); animation-timing-function: steps(1, end); }
+  92%, 100% { filter: none; opacity: 1; }
+}
+
+/* ---------- CRT power-on ----------
+   Add class "ac-power" to a panel; astrid-core.js adds "is-on" when it scrolls
+   into view (or add "is-on" yourself). The panel opens from a dot to a line to
+   full size, scanlines flicker, the content glitches with the RGB split. */
+.ac-power:not(.is-on) { opacity: 0; }
+.ac-power.is-on { animation: ac-crt-on 180ms linear backwards; animation-delay: var(--ac-power-delay, 0ms); }
+.ac-power.is-on > * { animation: ac-glitch 400ms linear backwards; animation-delay: calc(var(--ac-power-delay, 0ms) + 70ms); }
+.ac-power.is-on::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background:
+    linear-gradient(to bottom, transparent calc(50% - 1px), color-mix(in srgb, var(--color-ice) 55%, transparent) calc(50% - 1px), color-mix(in srgb, var(--color-ice) 55%, transparent) calc(50% + 1px), transparent calc(50% + 1px)),
+    repeating-linear-gradient(to bottom, color-mix(in srgb, var(--color-ice) 6%, transparent) 0 1px, transparent 1px 3px);
+  animation: ac-crt-glow 280ms linear backwards;
+  animation-delay: var(--ac-power-delay, 0ms);
+}
+@keyframes ac-crt-on {
+  0%   { clip-path: inset(50% 50% 50% 50%); opacity: 0.35; animation-timing-function: var(--ease-out); }
+  35%  { clip-path: inset(calc(50% - 1px) 0 calc(50% - 1px) 0); animation-timing-function: var(--ease-out); }
+  100% { clip-path: inset(0); opacity: 1; }
+}
+@keyframes ac-crt-glow { 0%, 35% { opacity: 0.7; } 55% { opacity: 0.2; } 65% { opacity: 0.4; } 100% { opacity: 0; } }
+
+/* Public sky gradient: void → indigo → sky-mid → void. */
+.ac-sky {
+  background: linear-gradient(180deg, var(--color-void) 0%, var(--color-indigo) 45%, var(--color-sky-mid) 72%, var(--color-void) 100%);
+}
+
+/* ---------- Reduced motion: everything just appears ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ac-power, .ac-power.is-on, .ac-power.is-on > *, .ac-power.is-on::after, .ac-glitch { animation: none !important; opacity: 1 !important; }
+}

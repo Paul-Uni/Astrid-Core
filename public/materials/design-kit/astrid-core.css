@@ -1,0 +1,308 @@
+/* ==========================================================================
+   Astrid-Core design kit: the shared components as plain CSS.
+   Works in anything that renders HTML (Blazor/Razor, plain HTML, React…).
+   Every class starts with `ac-` so it won't collide with an app's own CSS.
+
+   Values come from tokens.css, which is generated from the website's
+   src/app/globals.css. Token names are the website's own (--color-void,
+   --glow-cyan, --dur-hover…). Never type a raw color or size here: if a value
+   is missing, add a token to globals.css first. Explained in GUIDE.md.
+   ========================================================================== */
+
+@import url("fonts.css");
+@import url("tokens.css");
+
+/* ---------- 1. Base (opt in: put class="ac" on <body> or a wrapper) ---------- */
+.ac {
+  color-scheme: dark;
+  background: var(--color-void);
+  color: var(--color-ice);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+/* Private side: one step darker, like /core. */
+.ac--private { background: var(--color-core-void); }
+/* Inside the /core frame: draw no background at all, the shell shows through
+   ("the frame carries the world, the picture stays quiet"). */
+.ac--framed { background: transparent; }
+.ac :focus-visible { outline: 2px solid var(--color-vex-cyan); outline-offset: 2px; }
+.ac p { text-wrap: pretty; }
+.ac :is(h1, h2, h3) { text-wrap: balance; }
+
+/* ---------- 2. Type (sizes from the --text-* ramp) ---------- */
+.ac-display {
+  font-family: var(--font-pixel); font-weight: 700;
+  font-size: var(--text-display-l); line-height: var(--text-display-l--line-height);
+}
+.ac-heading {
+  font-family: var(--font-pixel); font-weight: 600;
+  font-size: var(--text-heading-m); line-height: var(--text-heading-m--line-height);
+}
+.ac-pixel-label {
+  font-family: var(--font-pixel); font-weight: 500; text-transform: uppercase;
+  font-size: var(--text-pixel-label); line-height: var(--text-pixel-label--line-height);
+  letter-spacing: var(--text-pixel-label--letter-spacing);
+}
+.ac-mono-label {
+  font-family: var(--font-mono); font-weight: 500; text-transform: uppercase;
+  font-size: var(--text-mono-label); line-height: var(--text-mono-label--line-height);
+  letter-spacing: var(--text-mono-label--letter-spacing);
+}
+.ac-mono-data {
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-data); line-height: var(--text-mono-data--line-height);
+  letter-spacing: var(--text-mono-data--letter-spacing);
+}
+/* "// 03 PROJECTS": first line of a panel */
+.ac-section-label {
+  font-family: var(--font-mono); font-weight: 500; text-transform: uppercase;
+  font-size: var(--text-mono-label); letter-spacing: var(--text-mono-label--letter-spacing);
+  color: color-mix(in srgb, var(--color-vex-cyan) 90%, transparent);
+}
+.ac-section-label::before { content: "// "; }
+/* "// NODE 01 · LIVE": small line above a card title */
+.ac-meta-line {
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-data); letter-spacing: var(--text-mono-data--letter-spacing);
+  text-transform: uppercase; color: color-mix(in srgb, var(--color-ice) 75%, transparent);
+}
+.ac-meta-line::before { content: "// "; }
+/* "↳ source on github ↗" */
+.ac-link-line {
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-data); letter-spacing: var(--text-mono-data--letter-spacing);
+  text-transform: lowercase; color: var(--color-dusk-pink); text-decoration: none;
+}
+.ac-link-line::before { content: "↳ "; }
+/* Money and other numbers in columns: digits line up. */
+.ac-money { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+/* ---------- 3. Logo (Astrid pixel mark + wordmark) ---------- */
+/* The mark is pixel art (logo/astrid-*.svg, 20 × 20 pixels). Default = deep;
+   the website uses blue. Apps inside the /core frame don't need a logo. */
+.ac-logo {
+  display: inline-flex; align-items: center; gap: 0.625rem;
+  font-family: var(--font-pixel); font-size: var(--text-pixel-label);
+  letter-spacing: var(--text-pixel-label--letter-spacing);
+  color: var(--color-ice); text-decoration: none;
+}
+.ac-logo::before {
+  content: ""; width: 1.5rem; height: 1.5rem; flex: none;
+  background: url("logo/astrid-deep.svg") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+.ac-logo--blue::before { background-image: url("logo/astrid-blue.svg"); }
+.ac-logo--cyan::before { background-image: url("logo/astrid-cyan.svg"); }
+/* Just the mark: <span class="ac-mark" role="img" aria-label="Astrid"></span> */
+.ac-mark { display: inline-block; width: 2.5rem; height: 2.5rem; background: url("logo/astrid-deep.svg") center / contain no-repeat; image-rendering: pixelated; }
+.ac-mark--blue { background-image: url("logo/astrid-blue.svg"); }
+.ac-mark--cyan { background-image: url("logo/astrid-cyan.svg"); }
+
+/* ---------- 4. Panel, corner brackets, key/value rows ---------- */
+/* Glass panel. Glass (blur) only where content floats over something that
+   moves; on a still background the fill and border alone are enough. */
+.ac-panel {
+  position: relative;
+  padding: 1.5rem;
+  background: var(--panel-bg);
+  border: var(--panel-border);
+}
+.ac-panel--glass {
+  backdrop-filter: var(--panel-blur);
+  -webkit-backdrop-filter: var(--panel-blur);
+}
+/* Four L-shaped cyan brackets, 2px thick, drawn with gradients (no extra markup). */
+.ac-brackets::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  --b: var(--bracket); --t: 2px; --c: var(--color-vex-cyan);
+  background:
+    linear-gradient(var(--c) 0 0) left top / var(--b) var(--t),
+    linear-gradient(var(--c) 0 0) left top / var(--t) var(--b),
+    linear-gradient(var(--c) 0 0) right top / var(--b) var(--t),
+    linear-gradient(var(--c) 0 0) right top / var(--t) var(--b),
+    linear-gradient(var(--c) 0 0) right bottom / var(--b) var(--t),
+    linear-gradient(var(--c) 0 0) right bottom / var(--t) var(--b),
+    linear-gradient(var(--c) 0 0) left bottom / var(--b) var(--t),
+    linear-gradient(var(--c) 0 0) left bottom / var(--t) var(--b);
+  background-repeat: no-repeat;
+}
+/* Key/value rows (telemetry style): <dl class="ac-rows"><dt>…</dt><dd>…</dd></dl> */
+.ac-rows {
+  display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 2rem; margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-data); letter-spacing: var(--text-mono-data--letter-spacing);
+}
+.ac-rows dt { color: color-mix(in srgb, var(--color-ice) 60%, transparent); }
+.ac-rows dd { margin: 0; color: var(--color-ice); }
+
+/* ---------- 5. Rotated-square marker ---------- */
+/* 8px square turned 45°: list marker or state. Outline = off, --on = filled cyan. */
+.ac-marker {
+  display: inline-block; flex: none; width: 0.5rem; height: 0.5rem; transform: rotate(45deg);
+  border: 1px solid color-mix(in srgb, var(--color-vex-cyan) 70%, transparent);
+}
+.ac-marker--on { background: var(--color-vex-cyan); border-color: var(--color-vex-cyan); box-shadow: var(--glow-cyan); }
+.ac-marker--core { border-color: var(--color-magenta-core); }
+.ac-marker--core.ac-marker--on { background: var(--color-magenta-core); box-shadow: none; }
+
+/* ---------- 6. Buttons ---------- */
+.ac-btn {
+  display: inline-flex; align-items: center; gap: 0.75rem;
+  padding: 1rem 1.5rem; border: 1px solid transparent; background: none; cursor: pointer;
+  font-family: var(--font-pixel); font-weight: 500; text-transform: uppercase;
+  font-size: var(--text-pixel-label); letter-spacing: var(--text-pixel-label--letter-spacing);
+  text-decoration: none;
+  transition: background-color var(--dur-fade) ease, border-color var(--dur-fade) ease,
+    color var(--dur-fade) ease, box-shadow var(--dur-fade) ease, transform var(--dur-hover) var(--ease-out);
+}
+.ac-btn:active { transform: scale(0.97); }
+.ac-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.ac-btn--compact { padding: 0.5rem 0.875rem; }
+
+/* Ghost (cyan): every normal action. */
+.ac-btn--ghost {
+  color: var(--color-vex-cyan);
+  border-color: color-mix(in srgb, var(--color-vex-cyan) 80%, transparent);
+  background: color-mix(in srgb, var(--color-vex-cyan) 6%, transparent);
+}
+
+/* Core (magenta outline): only for the way into the core, or the one main
+   action of a private screen. Never two on one screen. */
+.ac-btn--core {
+  color: var(--color-dusk-pink);
+  border-color: color-mix(in srgb, var(--color-magenta-core) 70%, transparent);
+  background: color-mix(in srgb, var(--color-void) 55%, transparent);
+  box-shadow: var(--glow-magenta);
+}
+.ac-btn--core:focus-visible {
+  outline-color: var(--color-ice);
+  color: var(--color-ice); border-color: var(--color-magenta-core);
+  background: color-mix(in srgb, var(--cta-fill) 55%, transparent); box-shadow: var(--glow-magenta-hover);
+}
+/* Core, solid: magenta fill from the start. */
+.ac-btn--core.ac-btn--solid { color: var(--color-ice); background: var(--cta-fill); border-color: transparent; }
+
+/* Danger: deleting things. First click arms it (add .is-armed and change the
+   text to "confirm?"), the second click does it. Disarm after a few seconds. */
+.ac-btn--danger {
+  color: var(--color-dusk-pink);
+  border-color: color-mix(in srgb, var(--color-dusk-pink) 60%, transparent);
+  background: transparent;
+}
+.ac-btn--danger.is-armed {
+  color: var(--color-ice);
+  border-color: var(--color-dusk-pink);
+  background: color-mix(in srgb, var(--color-dusk-pink) 18%, transparent);
+}
+
+/* Hover only for mouse and trackpad, never "sticky" hover on touch. */
+@media (hover: hover) and (pointer: fine) {
+  .ac-btn--ghost:hover { background: color-mix(in srgb, var(--color-vex-cyan) 14%, transparent); }
+  .ac-btn--core:hover {
+    color: var(--color-ice); border-color: var(--color-magenta-core);
+    background: color-mix(in srgb, var(--cta-fill) 55%, transparent); box-shadow: var(--glow-magenta-hover);
+  }
+  .ac-btn--core.ac-btn--solid:hover { background: var(--cta-fill); }
+  .ac-btn--danger:hover { border-color: var(--color-dusk-pink); }
+}
+
+/* ---------- 7. Segmented toggle (e.g. day / month / year) ---------- */
+/* <div class="ac-seg" role="group" aria-label="Period">
+     <button type="button" aria-pressed="true">Month</button> … </div> */
+.ac-seg { display: inline-flex; width: max-content; border: 1px solid color-mix(in srgb, var(--color-vex-cyan) 35%, transparent); }
+.ac-seg > button {
+  padding: 0.5rem 0.875rem; border: 0; background: none; cursor: pointer;
+  font-family: var(--font-mono); font-weight: 500; text-transform: uppercase;
+  font-size: var(--text-mono-label); letter-spacing: var(--text-mono-label--letter-spacing);
+  color: color-mix(in srgb, var(--color-ice) 75%, transparent);
+  transition: color var(--dur-hover), background-color var(--dur-hover);
+}
+.ac-seg > button + button { border-left: 1px solid color-mix(in srgb, var(--color-vex-cyan) 35%, transparent); }
+.ac-seg > button[aria-pressed="true"] {
+  color: var(--color-ice); text-shadow: var(--glow-current);
+  background: color-mix(in srgb, var(--color-vex-cyan) 10%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ac-seg > button:hover { color: var(--color-dusk-pink); text-shadow: var(--glow-hover-pink); }
+}
+
+/* ---------- 8. Chips ---------- */
+/* Tag: <span class="ac-chip">C#</span> */
+.ac-chip {
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.625rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-data); letter-spacing: var(--text-mono-data--letter-spacing);
+  color: color-mix(in srgb, var(--color-ice) 95%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-vex-cyan) 35%, transparent);
+  background: color-mix(in srgb, var(--color-vex-cyan) 6%, transparent);
+}
+/* Status: glowing dot + uppercase cyan text. Always keep the text, never color alone. */
+.ac-chip--status {
+  gap: 0.625rem; padding: 0.5rem 0.875rem 0.5rem 0.75rem; text-transform: uppercase;
+  color: var(--color-vex-cyan);
+  border-color: color-mix(in srgb, var(--color-vex-cyan) 40%, transparent);
+  background: color-mix(in srgb, var(--color-vex-cyan) 8%, transparent);
+}
+.ac-chip--status::before {
+  content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%;
+  background: var(--color-vex-cyan); box-shadow: var(--glow-cyan);
+}
+/* Attention (not decided yet as a real status color: dusk-pink + a text label). */
+.ac-chip--attention { color: var(--color-dusk-pink); border-color: color-mix(in srgb, var(--color-dusk-pink) 40%, transparent); background: color-mix(in srgb, var(--color-dusk-pink) 8%, transparent); }
+.ac-chip--attention::before { background: var(--color-dusk-pink); box-shadow: none; }
+
+/* ---------- 9. Field: label, input, error ---------- */
+/* <label class="ac-field"><span class="ac-field__label">Name</span>
+     <input class="ac-input" aria-invalid="true" aria-describedby="name-err">
+     <span class="ac-field__error" id="name-err">Required</span></label> */
+.ac-field { display: flex; flex-direction: column; gap: 0.5rem; max-width: 22rem; }
+.ac-field__label {
+  font-family: var(--font-mono); font-weight: 500; text-transform: uppercase;
+  font-size: var(--text-mono-label); letter-spacing: var(--text-mono-label--letter-spacing);
+  color: color-mix(in srgb, var(--color-ice) 85%, transparent);
+}
+.ac-field__error {
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-data); letter-spacing: var(--text-mono-data--letter-spacing);
+  color: var(--color-dusk-pink);
+}
+.ac-input {
+  width: 100%; box-sizing: border-box; padding: 0.875rem 1rem; outline: none;
+  border: 1px solid color-mix(in srgb, var(--color-vex-cyan) 60%, transparent);
+  background: color-mix(in srgb, var(--color-void) 55%, transparent);
+  color: var(--color-ice); font-family: var(--font-mono); font-size: var(--text-body-m);
+  transition: border-color var(--dur-hover);
+}
+.ac-input::placeholder { color: color-mix(in srgb, var(--color-ice) 75%, transparent); }
+.ac-input:focus { border-color: var(--color-vex-cyan); }
+.ac-input[aria-invalid="true"] { border-color: var(--color-dusk-pink); }
+
+/* ---------- 10. Dialog and bottom sheet ---------- */
+/* Easiest with the browser's own <dialog> (Esc and focus handling for free):
+   <dialog class="ac-dialog ac-brackets">…</dialog>, opened with showModal().
+   Add .ac-sheet to dock it to the bottom of the screen instead.
+   Without <dialog>: put the panel in <div class="ac-backdrop">. */
+.ac-dialog {
+  position: relative; box-sizing: border-box; width: min(32rem, calc(100% - 2rem)); padding: 1.5rem;
+  color: var(--color-ice);
+  background: var(--color-void);
+  border: var(--panel-border);
+}
+.ac-dialog::backdrop,
+.ac-backdrop {
+  background: color-mix(in srgb, var(--color-core-void) 70%, transparent);
+  backdrop-filter: blur(0.25rem); -webkit-backdrop-filter: blur(0.25rem);
+}
+.ac-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; }
+.ac-sheet { margin: auto auto 0; width: 100%; max-width: 40rem; border-bottom: 0; }
+.ac-dialog[open] { animation: ac-dialog-in var(--dur-ui) var(--ease-out); }
+.ac-sheet[open] { animation-name: ac-sheet-in; }
+@keyframes ac-dialog-in { from { opacity: 0; transform: scale(0.97); } }
+@keyframes ac-sheet-in { from { transform: translateY(100%); } }
+
+/* ---------- Reduced motion: no movement, things simply appear ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ac-btn, .ac-seg > button, .ac-input { transition: none; }
+  .ac-btn:active { transform: none; }
+  .ac-dialog[open], .ac-sheet[open] { animation: none; }
+}

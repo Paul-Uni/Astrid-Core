@@ -1,5 +1,5 @@
-// Astrid-Core materials: optional script for the CRT power-on (.ac-power).
-// Include once: <script src="materials/astrid-core.js" defer></script>
+// Astrid-Core design kit: optional script for the CRT power-on (.ac-power, effects.css).
+// Include once: <script src="/materials/design-kit/astrid-core.js" defer></script>
 // Each .ac-power element gets "is-on" the first time it scrolls into view;
 // panels appearing together switch on top-to-bottom, 60ms apart.
 // Blazor: call window.acPowerOn() again after a page/component renders new panels.
