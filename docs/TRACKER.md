@@ -146,7 +146,17 @@ docker compose run --rm setup
 docker compose run --rm setup npm run core:add paul admin
 ```
 
+The website checks its tables only when it starts, so restart it once after the first setup:
+
+```powershell
+docker compose restart web
+```
+
 Then open http://localhost:3000/login, sign in, and click **Tracker** in the sidebar.
+
+If `/login` shows "A server error occurred", the tables are missing: `docker compose logs web`
+then says `Database schema mismatch ... Missing tables user, session, ...`. Run the setup line
+above and restart `web`.
 
 ## 5. Routine: ship a new Tracker version into the website
 
