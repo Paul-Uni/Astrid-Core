@@ -1,5 +1,5 @@
 /**
- * /core sidebar icons. Paths from Paul's SVGs in docs/materials/SVGs (Google
+ * /core sidebar icons. Paths from Paul's SVGs in public/materials/design-kit/icons (Google
  * Material Symbols, 24px grid), drawn with currentColor so hover, current-page
  * glow and color changes apply to them like to text.
  */

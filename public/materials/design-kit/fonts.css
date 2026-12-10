@@ -1,0 +1,27 @@
+/* Astrid-Core design kit: the three fonts, served from the kit itself.
+   No requests to Google: works under the site's CSP (font-src 'self') and
+   offline in the MAUI app. Latin subset, variable weight. License: fonts/OFL.txt */
+
+@font-face {
+  font-family: "Pixelify Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("fonts/pixelify-sans.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("fonts/space-grotesk.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("fonts/jetbrains-mono.woff2") format("woff2");
+}

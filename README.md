@@ -78,9 +78,11 @@ src/
     store/ hooks/ tokens/  scroll + core state, hooks, station data
   core/                 the private side: login, sessions, roles, /core UI (see src/core/README.md)
   proxy.ts              first gate in front of /core
-scripts/      core:setup (database), core:add, core:password, core:role, core:delete, core:reset-2fa, core:users
-docs/materials/  the site's look as plain CSS/HTML for other projects (Blazor etc.), see docs/materials/README.md
+scripts/      core:setup (database), core:add, core:password, core:role, core:delete, core:reset-2fa, core:users,
+              design-kit.mjs (npm run kit)
 public/       icons and static images served as-is (Next.js needs this name; not the same as src/orbit)
+  materials/design-kit/  the site's look as plain CSS/HTML for other apps (Tracker, Blazor etc.),
+              served at astridcore.dev/materials/design-kit/, see its GUIDE.md
 tests/        Playwright specs and playwright.config.ts
 docs/         DESIGN.md, PRODUCT.md, HOSTING.md, CORE.md, PI-HANDOFF.md and the README screenshot
 ```

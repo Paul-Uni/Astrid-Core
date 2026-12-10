@@ -18,6 +18,12 @@ const nextConfig: NextConfig = {
     // container needs no image optimizer (sharp) on the Pi.
     unoptimized: true,
   },
+  // The design kit folder has no page of its own: its address opens the demo.
+  async redirects() {
+    return [
+      { source: "/materials/design-kit", destination: "/materials/design-kit/demo.html", permanent: false },
+    ];
+  },
   // Security headers on every response (the CSP is added per request in src/proxy.ts).
   async headers() {
     return [{ source: "/:path*", headers: STATIC_HEADERS }];

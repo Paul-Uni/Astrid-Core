@@ -87,3 +87,7 @@ astrid-core-backup-codes-*.md
 *.key
 *.p12
 *.pfx
+
+# Design kit: written by scripts/design-kit.mjs before every dev/build (npm run kit)
+public/materials/design-kit/tokens.css
+public/materials/design-kit/logo/*.svg

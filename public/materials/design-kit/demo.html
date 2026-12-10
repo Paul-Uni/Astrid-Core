@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astrid-Core design kit</title>
+  <link rel="stylesheet" href="astrid-core.css">
+  <link rel="stylesheet" href="effects.css">
+  <script src="astrid-core.js" defer></script>
+  <style>
+    /* Demo page layout only, not part of the kit. */
+    body { margin: 0; }
+    main { max-width: 56rem; margin: 0 auto; padding: 3rem 1.5rem 6rem; display: flex; flex-direction: column; gap: 2rem; }
+    .row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+    .stack { display: flex; flex-direction: column; gap: 1rem; }
+    .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 0.75rem; }
+    .swatch { display: flex; flex-direction: column; gap: 0.375rem; }
+    .swatch i { display: block; height: 2.5rem; border: var(--panel-border); }
+    h2 { margin: 0; }
+  </style>
+</head>
+<body class="ac ac--private">
+  <!-- Chromatic filters (effects.css): paste once per page, copied from chromatic-filters.svg -->
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <filter id="ac-ca-1" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="4" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="-4" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-2" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="-3" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="5" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-3" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="6" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="-2" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-4" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="-2" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="3" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+  <filter id="ac-ca-5" x="-2%" y="0" width="104%" height="100%" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feOffset in="r" dx="1" dy="0" result="rs"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" result="c"/>
+    <feOffset in="c" dx="-1" dy="0" result="cs"/>
+    <feBlend in="rs" in2="cs" mode="screen"/>
+  </filter>
+</svg>
+
+  <main>
+    <p class="ac-section-label" style="margin:0">materials · design-kit</p>
+    <h1 class="ac-display" style="margin:0">Astrid-Core design kit</h1>
+    <p style="margin:0;max-width:40rem">Every shared piece on one page. Colors and sizes come from
+      <code class="ac-mono-data">tokens.css</code>, generated from the website's
+      <code class="ac-mono-data">globals.css</code>. How to use it: <a class="ac-link-line" href="GUIDE.md">guide.md</a></p>
+
+    <section class="ac-panel ac-brackets stack">
+      <h2 class="ac-pixel-label">Colors</h2>
+      <div class="swatches" id="swatches"></div>
+      <p class="ac-meta-line" style="margin:0">category palette: charts and category markers only</p>
+      <div class="swatches" id="cats"></div>
+    </section>
+
+    <section class="ac-panel ac-brackets stack">
+      <h2 class="ac-pixel-label">Type</h2>
+      <p class="ac-display" style="margin:0">Display</p>
+      <p class="ac-heading" style="margin:0">Heading</p>
+      <p class="ac-pixel-label" style="margin:0">Pixel label</p>
+      <p class="ac-mono-label" style="margin:0">Mono label</p>
+      <p class="ac-mono-data" style="margin:0">mono data 0123456789</p>
+      <p style="margin:0">Body text in Space Grotesk. Short and plain; the world-building lives in the visuals.</p>
+      <p class="ac-meta-line" style="margin:0">node 01 · live</p>
+      <a class="ac-link-line" href="#">source on github ↗</a>
+    </section>
+
+    <section class="ac-panel ac-brackets stack">
+      <h2 class="ac-pixel-label">Telemetry</h2>
+      <dl class="ac-rows">
+        <dt>core</dt><dd>astrid</dd>
+        <dt>status</dt><dd style="color:var(--color-vex-cyan)">online</dd>
+        <dt>this month</dt><dd class="ac-money" style="text-align:left">€ 42.50</dd>
+      </dl>
+      <div class="row">
+        <span class="ac-marker"></span> off
+        <span class="ac-marker ac-marker--on"></span> on
+        <span class="ac-marker ac-marker--core ac-marker--on"></span> core
+      </div>
+    </section>
+
+    <section class="ac-panel ac-brackets stack">
+      <h2 class="ac-pixel-label">Buttons</h2>
+      <div class="row">
+        <button class="ac-btn ac-btn--ghost" type="button">View projects</button>
+        <button class="ac-btn ac-btn--ghost ac-btn--compact" type="button">Compact</button>
+        <button class="ac-btn ac-btn--core" type="button">Enter Core →</button>
+        <button class="ac-btn ac-btn--core ac-btn--solid ac-btn--compact" type="button">+ Add item</button>
+      </div>
+      <div class="row">
+        <button class="ac-btn ac-btn--danger ac-btn--compact" type="button" id="danger">Delete</button>
+        <span class="ac-mono-data">first click arms, second click confirms</span>
+      </div>
+      <div class="ac-seg" role="group" aria-label="Period">
+        <button type="button" aria-pressed="false">Day</button>
+        <button type="button" aria-pressed="true">Month</button>
+        <button type="button" aria-pressed="false">Year</button>
+      </div>
+    </section>
+
+    <section class="ac-panel ac-brackets stack">
+      <h2 class="ac-pixel-label">Chips and fields</h2>
+      <div class="row">
+        <span class="ac-chip">C#</span><span class="ac-chip">.NET</span><span class="ac-chip">Blazor</span>
+        <span class="ac-chip ac-chip--status">online</span>
+        <span class="ac-chip ac-chip--status ac-chip--attention">over budget</span>
+      </div>
+      <label class="ac-field">
+        <span class="ac-field__label">Name</span>
+        <input class="ac-input" placeholder="Netflix">
+      </label>
+      <label class="ac-field">
+        <span class="ac-field__label">Price</span>
+        <input class="ac-input" value="abc" aria-invalid="true" aria-describedby="price-err">
+        <span class="ac-field__error" id="price-err">Enter a number, e.g. 12.99</span>
+      </label>
+      <div class="row">
+        <button class="ac-btn ac-btn--ghost ac-btn--compact" type="button" onclick="document.getElementById('dlg').showModal()">Open dialog</button>
+        <button class="ac-btn ac-btn--ghost ac-btn--compact" type="button" onclick="document.getElementById('sheet').showModal()">Open sheet</button>
+      </div>
+    </section>
+
+    <section class="ac-panel ac-brackets stack">
+      <h2 class="ac-pixel-label">Logo</h2>
+      <div class="row" style="gap:2rem">
+        <span class="ac-logo">ASTRID-CORE</span>
+        <span class="ac-logo ac-logo--blue">ASTRID-CORE</span>
+        <span class="ac-logo ac-logo--cyan">ASTRID-CORE</span>
+      </div>
+      <div class="row" style="gap:1.5rem">
+        <span class="ac-mark" role="img" aria-label="Astrid, deep"></span>
+        <span class="ac-mark ac-mark--blue" role="img" aria-label="Astrid, dark blue"></span>
+        <span class="ac-mark ac-mark--cyan" role="img" aria-label="Astrid, cyan"></span>
+      </div>
+    </section>
+
+    <p class="ac-section-label" style="margin:2rem 0 0">effects.css · website only</p>
+    <h2 class="ac-heading ac-chromatic">Welcome to the Core.</h2>
+    <section class="ac-panel ac-panel--glass ac-brackets ac-power stack">
+      <h2 class="ac-pixel-label">CRT power-on</h2>
+      <p style="margin:0">This panel switches on like an old screen the first time it scrolls into view.</p>
+      <div class="row">
+        <button class="ac-btn ac-btn--ghost ac-btn--compact" type="button"
+          onclick="var p=document.querySelectorAll('.ac-power');p.forEach(function(e){e.classList.remove('is-on');e.removeAttribute('data-ac-watched')});requestAnimationFrame(function(){acPowerOn()})">Replay power-on</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="ac-dialog ac-brackets" id="dlg">
+    <div class="stack">
+      <h2 class="ac-pixel-label">Delete item?</h2>
+      <p style="margin:0">Netflix and its history will be removed.</p>
+      <form method="dialog" class="row">
+        <button class="ac-btn ac-btn--ghost ac-btn--compact">Cancel</button>
+        <button class="ac-btn ac-btn--danger ac-btn--compact">Delete</button>
+      </form>
+    </div>
+  </dialog>
+  <dialog class="ac-dialog ac-sheet ac-brackets" id="sheet">
+    <div class="stack">
+      <h2 class="ac-pixel-label">Bottom sheet</h2>
+      <p style="margin:0">Same dialog, docked to the bottom. Good on phones.</p>
+      <form method="dialog"><button class="ac-btn ac-btn--ghost ac-btn--compact">Close</button></form>
+    </div>
+  </dialog>
+
+  <script>
+    // Demo only: color swatches straight from tokens.css, so they always show the real values.
+    var css = getComputedStyle(document.documentElement);
+    function swatches(id, names) {
+      document.getElementById(id).innerHTML = names.map(function (n) {
+        return '<div class="swatch"><i style="background:var(--color-' + n + ')"></i>' +
+          '<span class="ac-mono-data">' + n + '<br>' + css.getPropertyValue('--color-' + n).trim() + '</span></div>';
+      }).join('');
+    }
+    swatches('swatches', ['void', 'core-void', 'indigo', 'steel', 'vex-cyan', 'ice', 'magenta-core', 'dusk-pink', 'hot-pink', 'beam-violet']);
+    swatches('cats', [1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return 'cat-' + i; }));
+
+    // Demo only: the danger button's armed state.
+    var danger = document.getElementById('danger'), timer;
+    danger.addEventListener('click', function () {
+      if (danger.classList.toggle('is-armed')) {
+        danger.textContent = 'Confirm?';
+        timer = setTimeout(function () { danger.classList.remove('is-armed'); danger.textContent = 'Delete'; }, 3000);
+      } else { clearTimeout(timer); danger.textContent = 'Delete'; }
+    });
+    // Demo only: segmented toggle.
+    document.querySelectorAll('.ac-seg > button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.parentElement.querySelectorAll('button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      });
+    });
+  </script>
+</body>
+</html>

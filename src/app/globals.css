@@ -41,6 +41,7 @@
   --panel-bg: color-mix(in srgb, var(--color-void) 62%, transparent);
   --panel-border: 1px solid color-mix(in srgb, var(--color-vex-cyan) 22%, transparent);
   --panel-blur: blur(1.125rem);
+  --bracket: 0.875rem;            /* 14 — corner bracket length (CornerBrackets, design kit .ac-brackets) */
 
   /* Easing + durations */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
