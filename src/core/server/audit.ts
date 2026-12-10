@@ -1,5 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
+import type { Statement } from "better-sqlite3";
 import { db } from "./auth";
 import { clientIp } from "./session";
 
@@ -108,8 +109,10 @@ const SELECT = `
   SELECT a.id, a.at, a.event, a.user_id AS userId, u.name AS userName,
          a.ip, a.country, a.city, a.user_agent AS userAgent, a.detail
   FROM audit_log a LEFT JOIN user u ON u.id = a.user_id`;
-const pageOf = db.prepare(`${SELECT} ORDER BY a.at DESC, a.id DESC LIMIT ? OFFSET ?`);
-const countAll = db.prepare("SELECT COUNT(*) AS n FROM audit_log");
+// Prepared on first use, not at import: the query joins Better Auth's `user` table, which a
+// fresh database (e.g. `next build` inside Docker) doesn't have until setup has run.
+let pageOf: Statement<[number, number]> | undefined;
+let countAll: Statement<[]> | undefined;
 
 /** Entries per page on /core/security. */
 export const PAGE_SIZE = 15;
@@ -120,6 +123,8 @@ export const PAGE_SIZE = 15;
  * end shows the last page.
  */
 export function eventsPage(page: number) {
+  pageOf ??= db.prepare<[number, number]>(`${SELECT} ORDER BY a.at DESC, a.id DESC LIMIT ? OFFSET ?`);
+  countAll ??= db.prepare<[]>("SELECT COUNT(*) AS n FROM audit_log");
   const total = (countAll.get() as { n: number }).n;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const current = Math.min(Math.max(1, Math.floor(page) || 1), pages);
