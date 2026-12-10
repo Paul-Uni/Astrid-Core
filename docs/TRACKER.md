@@ -78,6 +78,35 @@ So today, the web version in Docker and the MAUI app on your PC use **two separa
 They become one later, when the Pi exposes the API under `/core/tracker/api/*` with device tokens
 and the MAUI app points there (that's the next step on the Tracker side).
 
+### Tracker's database lives in the website's stack, but stays its own file
+
+Two databases, side by side in the same Docker setup:
+
+| Database | Owner | Docker volume | Holds |
+|---|---|---|---|
+| `core.db` | `web` (the website) | `astrid_core_core-data` | accounts, passwords, 2FA, sessions, audit log |
+| `tracker.db` | `tracker-api` | `astrid_core_tracker-data` | Tracker users, categories, items |
+
+They're kept apart on purpose: Tracker can never read a password hash, and you can reset or back
+up Tracker without touching logins.
+
+The link between them is the **user name**. The website gate tells Tracker "this is `paul`"
+(`X-Core-User`). The first time Tracker hears a name, it creates a Tracker user with that name
+and the default categories (`src/Tracker.Api/Services/CurrentUser.cs`); after that, every item
+is stored with that user's id. So "who you are" comes from `core.db`, "what you tracked" lives
+in `tracker.db`.
+
+Setup needs no extra step: `tracker-api` creates or updates `tracker.db` itself every time it
+starts (`Database.Migrate()` in `src/Tracker.Api/Program.cs`). The website's `setup` command
+is only for `core.db`.
+
+Things to know:
+
+- Deleting a website user (`core:delete`) does **not** delete their Tracker data. If they come
+  back under the same name, their data is still there.
+- Renaming isn't supported: a new name is a new, empty Tracker user.
+- Back up **both** volumes. Copying only `core-data` loses everything tracked.
+
 ## 3. What was done on 2026-12-10, step by step
 
 1. **`.env` got `TRACKER_DIR`.** `compose.tracker.yaml` needs to know where the Tracker code is,
