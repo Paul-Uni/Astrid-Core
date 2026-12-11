@@ -14,13 +14,19 @@
  *   e.g. Tracker). Caddy asks /core/gate/<name> before it lets a request through
  *   to that app (src/app/(core)/core/gate/[app]/route.ts, docs/CORE.md).
  *
+ * - `icon` gives a page its own icon (a name from src/core/ui/icons.tsx). In a
+ *   group where any page has one, those pages stay visible in the collapsed
+ *   sidebar (the rail), one icon each. Pages without an icon fold away there.
+ *
  * The sidebar only hides links. The real check is requireAccess() at the top
  * of each page (src/core/server/session.ts): without access, the page is a 404.
  */
+import type { IconName } from "@/core/ui/icons";
+
 export type Role = "admin" | "member";
 export type Access = Role | (string & {});
 
-type Base = { label: string; allow?: Access[]; app?: boolean };
+type Base = { label: string; allow?: Access[]; app?: boolean; icon?: IconName };
 export type CoreItem =
   | (Base & { href: `/core${string}`; planned?: never })
   | (Base & { planned: true; href?: never });
@@ -49,8 +55,8 @@ export const CORE_GROUPS: CoreGroup[] = [
     id: "projects",
     label: "Projects",
     items: [
-      { label: "Astrid", planned: true },
-      { label: "Tracker", href: "/core/tracker", app: true },
+      { label: "Astrid", planned: true, icon: "astrid" },
+      { label: "Tracker", href: "/core/tracker", app: true, icon: "payments" },
     ],
   },
   {

@@ -55,14 +55,43 @@ npm run core:users                  # list users: id, name, role, 2FA
 
 ## Add a project to `/core`
 
-1. `modules.ts`: add `{ label: "My project", href: "/core/my-project", allow: ["kitty"] }` to a group.
-2. Create `src/app/(core)/core/my-project/page.tsx`:
-   ```tsx
-   import { requireAccess } from "@/core/server/session";
+A new app in the sidebar takes two small edits (three with a page). Line numbers are from December 2026 and move as the files grow, so search for the quoted text if they don't match.
 
-   export default async function MyProject() {
-     const { user } = await requireAccess("/core/my-project");
-     return <h1 className="font-pixel text-heading-m text-ice">Hi {user.name}</h1>;
-   }
-   ```
-3. Put its own code (components, actions) in a folder under `src/core/`.
+**1. Give it an icon** in `ui/icons.tsx`, inside `const PATHS = { ... }` (line 10, the list ends at `} as const;`, line 24).
+Open the icon's SVG file (a Material Symbol from fonts.google.com/icons, 24px, or one from `public/materials/design-kit/icons`), copy what stands in `d="..."` of its `<path>`, and add one line with a short name:
+
+```ts
+  notes: "M5,21q-0.82,0-1.41-0.59...",   // ← the d="..." from the SVG
+```
+
+Don't copy the SVG's `fill` color: the sidebar paints every icon itself (ice, cyan glow when it's the current page, pink on hover). If you skip this step, the app still works, it just has no icon (see step 2).
+
+**2. Add it to the sidebar** in `modules.ts`, inside `CORE_GROUPS` (line 53), in the group's `items: [ ... ]`. The Projects group starts at `id: "projects"` (line 55); Astrid and Tracker are lines 58 and 59. Add a line below them:
+
+```ts
+      { label: "Notes", href: "/core/notes", icon: "notes", allow: ["kitty"] },
+```
+
+- `label`: the text in the sidebar.
+- `href`: its address, always starting with `/core/`.
+- `icon`: the name from step 1. With an icon the app also stays in the collapsed sidebar (the narrow rail) as its own icon. Without one, it only shows when the sidebar is open.
+- `allow`: who may see it, a role (`"member"`) or a user name. Leave it out and only admins see it.
+- Not built yet? Write `planned: true` instead of `href`: it shows dimmed with "soon" and isn't clickable.
+- A separate program in its own container, like Tracker? Add `app: true` (see `docs/CORE.md`, Tracker section).
+
+You don't touch `ui/Sidebar.tsx`: it draws whatever `modules.ts` lists. The order of the lines is the order in the sidebar.
+
+**3. Create its page** `src/app/(core)/core/notes/page.tsx` (the folder name = the end of `href`):
+
+```tsx
+import { requireAccess } from "@/core/server/session";
+
+export default async function Notes() {
+  const { user } = await requireAccess("/core/notes");
+  return <h1 className="font-pixel text-heading-m text-ice">Hi {user.name}</h1>;
+}
+```
+
+The `requireAccess("/core/notes")` line is the real lock: it must match the `href` from step 2 exactly.
+
+**4.** Put the app's own code (components, actions) in a folder under `src/core/`.
