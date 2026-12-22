@@ -91,3 +91,6 @@ astrid-core-backup-codes-*.md
 # Design kit: written by scripts/design-kit.mjs before every dev/build (npm run kit)
 public/materials/design-kit/tokens.css
 public/materials/design-kit/logo/*.svg
+
+# Obsidian settings, personal to each PC
+.obsidian/
