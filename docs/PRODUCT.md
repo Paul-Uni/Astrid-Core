@@ -43,10 +43,10 @@ Paul's own site, under his own domain, controlled entirely by him. The site *is*
   - 01 About: profile text, interests (AI/ML, game development, strength training), languages (German native, English C1), photo of Paul (placeholder frame until the photo exists)
   - 02 Skills: C#, .NET, Git, OOP, Unity, Python, Java, JavaScript, TypeScript, React, MySQL, Docker, RoadRunner · AI & agents: Ollama/local LLMs, tool calling, prompt design, Claude Code · Methods: Scrum
   - 03 Projects (three cards, plus one "also built" line in the header for the Unity/WebGL and Pygame games): **Astrid** (local AI desktop assistant, Python + Ollama, own message architecture, tool calling, modular skill system; source: https://github.com/Paul-Uni/Astrid) · **CAM** (Complexity Assistance Manager, team project with Carbyte / SE Labs 2025: AI backend in C#, React/TypeScript flowchart editor, Scrum) · **astridcore.dev itself** (this site; "behind the scenes" links to the source: https://github.com/Paul-Uni/Astrid-Core)
-  - 04 Path: B.Sc. Informatik, Ruhr-Universität Bochum (since 10/2024) · B.Sc. Angewandte Informatik, RUB (10/2021–07/2024) · Abitur, Carl-Strehl-Schule Marburg (2018–2021)
+  - 04 Path: Working student, adesso SE (from 01/2027) · B.Sc. Informatik, Ruhr-Universität Bochum (since 10/2024) · B.Sc. Angewandte Informatik, RUB (10/2021–07/2024) · Abitur, Carl-Strehl-Schule Marburg (2018–2021)
   - 05 Core: contact, then "Enter Core" leading to the login
 - **Public contact:** e-mail ponyeikedi@gmail.com, GitHub https://github.com/Paul-Uni, LinkedIn https://www.linkedin.com/in/paul-onyeikedi-2b4b44265/, Discord `paul_lauer`. Phone number and address are never shown on the site.
-- **Status line:** open to internships and working-student roles in software, data or AI; available now, full-time during university breaks.
+- **Status line** (hidden in 00 Entry since 2026-12-22, `Job_Search_Above_Entry` in `Station00Entry.tsx`): open to internships and working-student roles in software, data or AI; available now, full-time during university breaks.
 - **Private (later):** login-protected area: chat with Paul's local agent Astrid (Ollama on his PC), later access to his personal file system / Obsidian vault.
 - **Core Telemetry panel:** stays as designed for now (decorative). Planned later: live status of Paul's own devices, e.g. whether his Raspberry Pi is up.
 - **Undecided:** password mechanism.

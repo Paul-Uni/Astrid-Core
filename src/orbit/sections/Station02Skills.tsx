@@ -28,7 +28,7 @@ const CLUSTERS: readonly Cluster[] = [
   {
     index: "02",
     title: "AI & agents",
-    chips: ["Ollama · local LLMs", "Tool calling", "Prompt design", "Claude Code"],
+    chips: ["Ollama · local LLMs", "Tool calling", "Prompt design", "Agent CLIs"],
     pos: { left: "13.25rem", top: "29.5rem" },
     width: "23.75rem",
     m: { x: 12, w: 340, p: 20 },

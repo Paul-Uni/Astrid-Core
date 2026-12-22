@@ -40,7 +40,7 @@ export function Station03Projects() {
         {/* astridcore.dev — right upper, Figma (829, 111), width 440 */}
         <GlassPanel
           className="flex w-[27.5rem] flex-col gap-3 p-6"
-          style={{ position: "absolute", left: "51.8125rem", top: "6.9375rem" }}
+          style={{ position: "absolute", left: "51.8125rem", top: "5.9375rem" }}
           m={{ x: 16, w: 340, p: 22, order: 1 }}
           tether
         >
@@ -52,7 +52,7 @@ export function Station03Projects() {
             astridcore.dev
           </h3>
           <Body>
-            This site: a scroll-driven little adventure through my CV with a private backend.
+            My Personal Website (you are here). There is a personal backend that serves as a hub of sorts for my projects.
           </Body>
           <Chips chips={["Figma", "Next.js", "Three.js", "Cloudflare","Claude Code"]} />
           <FooterLink tone="dusk" href="https://github.com/Paul-Uni/Astrid-Core">
@@ -77,16 +77,12 @@ export function Station03Projects() {
             Astrid
           </h3>
           <Body>
-            A local AI desktop assistant. It drives a language model through
-            Ollama, with no cloud involved.
+            A local AI desktop assistant using Ollama and Python for tool calling.
+             <br /><br />
+            Essentially I just wanted a local LLM that could do stuff I want without it leaving my PC / Network.
+            <br /><br />
+            I started also just testing LLMs and experimenting with Context and memory management.
           </Body>
-          <Bullet>
-            Own message architecture, memory management, system-prompt design and tool calling:
-            the model requests, Python executes.
-          </Bullet>
-          <Bullet>
-            Skill system, so new abilities can be easily added.
-          </Bullet>
           <Chips chips={["Python", "Ollama", "Local LLMs", "Tool calling"]} />
           <FooterLink tone="dusk" href="https://github.com/Paul-Uni/Astrid">
             ↳ this site’s namesake · source on GitHub ↗

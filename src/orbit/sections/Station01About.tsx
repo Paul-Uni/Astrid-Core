@@ -5,7 +5,7 @@ import { Section } from "./Section";
 import { mobilePlacement } from "@/orbit/ui/mobilePlacement";
 import { STATIONS } from "@/orbit/tokens/stations";
 
-const INTERESTS = ["AI & machine learning", "Game development", "Strength training"] as const;
+const INTERESTS = ["AI & machine learning", "Game development", "Strength training", "Cooking"] as const;
 const LANGUAGES = ["German · native", "English · C1"] as const;
 
 /**

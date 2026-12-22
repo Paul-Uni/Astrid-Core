@@ -18,22 +18,33 @@ type Entry = {
   m: MobilePlacement;
 };
 
-/** Figma 48:4933 — ordered newest→oldest, alternating right/left of beam. */
+/** Figma 48:4933 — ordered newest→oldest, alternating right/left of beam (the two current ones both sit right). */
 const ENTRIES: readonly Entry[] = [
+  {
+    dateRange: "From 01/2027",
+    current: true,
+    title: "Working student",
+    org: "adesso SE",
+    body: "C#/.NET Development",
+    pos: { left: "57.625rem", top: "7.3125rem" },
+    m: { x: 16, w: 322, p: 20 },
+  },
   {
     dateRange: "10/2024 — TODAY",
     current: true,
     title: "B.Sc. Computer Science",
     org: "Ruhr University Bochum · 5th semester",
     body: "Focus: software development, computer networks, operating systems, intro to AI.",
-    pos: { left: "57.625rem", top: "7.3125rem" },
+    pos: { left: "54rem", top: "18.25rem" },
     m: { x: 30, w: 320, p: 20 },
   },
   {
     dateRange: "2025 — 2026",
     title: "Simulation lab & research",
     org: "Ruhr University Bochum",
-    body: "Built the RUB campus in RoadRunner as a driving environment for LiDAR agents. Literature review on emotion representations in LLMs, drawing on interpretability research and RLHF.",
+    body: "Built the RUB campus in RoadRunner as a driving environment "+
+    "for LiDAR agents. Literature review on emotion representations in LLMs,"+
+    " drawing on interpretability research and RLHF.",
     pos: { left: "6.3125rem", top: "18.75rem" },
     m: { x: 12, w: 326, p: 20 },
   },
@@ -42,7 +53,7 @@ const ENTRIES: readonly Entry[] = [
     title: "Team project: CAM",
     org: "Carbyte / SE Labs · Scrum",
     link: { href: "#projects", label: "↳ full story in 03 projects" },
-    pos: { left: "51.8125rem", top: "24.75rem" },
+    pos: { left: "51.8125rem", top: "31rem" },
     m: { x: 34, w: 318, p: 20 },
   },
   {
@@ -57,15 +68,15 @@ const ENTRIES: readonly Entry[] = [
     dateRange: "08/2018 — 07/2021",
     title: "Abitur",
     org: "Carl-Strehl-Schule · Marburg",
-    pos: { left: "57.25rem", top: "40.1875rem" },
+    pos: { left: "57.25rem", top: "42.75rem" },
     m: { x: 28, w: 320, p: 20 },
   },
 ];
 
 /**
  * Station 04 — Background. Translated from Figma node 48:4933.
- * Header top-left, five timeline entries alternating sides.
- * Current entry carries a dusk-pink date to mark "today".
+ * Header top-left, six timeline entries alternating sides.
+ * Current entries carry a dusk-pink date to mark "today".
  */
 export function Station04Background() {
   const station = STATIONS[4]!;

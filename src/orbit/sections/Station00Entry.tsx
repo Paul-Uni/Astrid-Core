@@ -8,6 +8,9 @@ import { Section } from "./Section";
 import { mobilePlacement } from "@/orbit/ui/mobilePlacement";
 import { STATIONS } from "@/orbit/tokens/stations";
 
+/** Job search chip above "// 00 — Entry Point": true shows it, false hides it. */
+const Job_Search_Above_Entry: boolean = false;
+
 /**
  * Station 00 — Entry Point hero.
  *
@@ -28,11 +31,13 @@ export function Station00Entry() {
           aria-labelledby="entry-h1"
           data-power-style="boot"
         >
-          <StatusChip>
-            Open to internships & working student roles
-            {/* Phones: the fields would wrap the chip to a third line; the subtitle below names them anyway. */}
-            <span className="max-md:hidden"> · software, data, AI</span>
-          </StatusChip>
+          {Job_Search_Above_Entry && (
+            <StatusChip>
+              Open to internships & working student roles
+              {/* Phones: the fields would wrap the chip to a third line; the subtitle below names them anyway. */}
+              <span className="max-md:hidden"> · software, data, AI</span>
+            </StatusChip>
+          )}
 
           <SectionLabel index={0} name="Entry Point" />
 
@@ -53,7 +58,7 @@ export function Station00Entry() {
               style={{ color: "var(--color-ice)" }}
             >
               Computer science student at Ruhr University Bochum, focused on
-              C#/Python development and Artificial Intelligence. I build apps, tools and my own data core:
+              C# development and Artificial Intelligence. I build apps, tools and my own Enviroment Agent:
               Astrid.
             </p>
             <p
