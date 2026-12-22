@@ -37,15 +37,15 @@ shipping new versions), `docs/DESIGN.md` (look and feel).
 | Database | **SQLite** via **Entity Framework Core** | One file, `tracker.db`. EF Core turns C# classes into tables (migrations). |
 | Tests | **xUnit** (+ **bUnit** for the screens) in `tests/` | One test project each for Api, Core and UI. |
 
-### What runs it
+### What runs the app
 
-| Part | Technology | What it does here |
-|---|---|---|
-| Containers | **Docker** + **Docker Compose** | Each program runs in its own small box; `compose.yaml` lists them. |
-| Front door | **Caddy** | Sends each request to the website or to Tracker, and asks the gate first. |
-| Internet access | **Cloudflare Tunnel** (`cloudflared`) | Connects the Pi to astridcore.dev without opening ports at home. |
-| Domain, DNS | **Cloudflare** | astridcore.dev. |
-| Server | **Raspberry Pi** (later), your PC (now) | Same Docker setup on both. |
+| Part            | Technology                              | What it does here                                                         |
+| --------------- | --------------------------------------- | ------------------------------------------------------------------------- |
+| Containers      | **Docker** + **Docker Compose**         | Each program runs in its own small box; `compose.yaml` lists them.        |
+| Front door      | **Caddy**                               | Sends each request to the website or to Tracker, and asks the gate first. |
+| Internet access | **Cloudflare Tunnel** (`cloudflared`)   | Connects the Pi to astridcore.dev without opening ports at home.          |
+| Domain, DNS     | **Cloudflare**                          | astridcore.dev.                                                           |
+| Server          | **Raspberry Pi** (later), your PC (now) | Same Docker setup on both.                                                |
 
 ---
 
