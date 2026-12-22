@@ -25,7 +25,7 @@ const ENTRIES: readonly Entry[] = [
     current: true,
     title: "Working student",
     org: "adesso SE",
-    body: "C#/.NET Development",
+    body: "C#/.NET development",
     pos: { left: "57.625rem", top: "7.3125rem" },
     m: { x: 16, w: 322, p: 20 },
   },

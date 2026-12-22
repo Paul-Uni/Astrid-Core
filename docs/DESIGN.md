@@ -174,7 +174,7 @@ Every station frame repeats the shell: sky gradient, glows, the stream instance 
 | 02 Skills | Small header panel; three clusters spread around the stream: Languages & frameworks (top right), AI & agents (lower left), Tools & methods (lower right) |
 | 03 Projects | Header + Astrid (featured, Display/L title) left; CAM and astridcore.dev stacked right. Three cards only; the header carries one Mono/Data line for the smaller game projects: `// also built · games in unity/c# shipped as webgl builds, and a 2d game in python/pygame` |
 | 04 Background | Header left; six entries alternating sides, sorted by end date (today → 2021). The two current ones (adesso SE, B.Sc. Computer Science) are stacked on the right with a dusk-pink date. CAM is told in full in 03 Projects: its entry here keeps date, title and team line and links there (`↳ full story in 03 projects`, Mono/Data cyan) instead of repeating the text |
-| 05 Contact | Contact panel ("Let's talk.", availability, the email row as the one mail action; no separate Email me button) left, static. GitHub, LinkedIn and Discord are Social Nodes (icons) on an orbit around the lock (no line drawn); Core Gate (lock + Enter Core) centered on the emitter; footer `© 2026 PAUL ONYEIKEDI · ASTRIDCORE.DEV` bottom right; HUD reads `● CORE REACHED` |
+| 05 Contact | Contact panel ("Let's talk.", the email row as the one mail action; no separate Email me button) left, static. GitHub, LinkedIn and Discord are Social Nodes (icons) on an orbit around the lock (no line drawn); Core Gate (lock + Enter Core) centered on the emitter; footer `© 2026 PAUL ONYEIKEDI · ASTRIDCORE.DEV` bottom right; HUD reads `● CORE REACHED` |
 
 ## The data stream
 

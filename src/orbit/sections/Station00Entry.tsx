@@ -58,7 +58,7 @@ export function Station00Entry() {
               style={{ color: "var(--color-ice)" }}
             >
               Computer science student at Ruhr University Bochum, focused on
-              C# development and Artificial Intelligence. I build apps, tools and my own Enviroment Agent:
+              C# development and Artificial Intelligence. I build apps, tools and my own local AI assistant:
               Astrid.
             </p>
             <p

@@ -46,7 +46,7 @@ Paul's own site, under his own domain, controlled entirely by him. The site *is*
   - 04 Path: Working student, adesso SE (from 01/2027) · B.Sc. Informatik, Ruhr-Universität Bochum (since 10/2024) · B.Sc. Angewandte Informatik, RUB (10/2021–07/2024) · Abitur, Carl-Strehl-Schule Marburg (2018–2021)
   - 05 Core: contact, then "Enter Core" leading to the login
 - **Public contact:** e-mail ponyeikedi@gmail.com, GitHub https://github.com/Paul-Uni, LinkedIn https://www.linkedin.com/in/paul-onyeikedi-2b4b44265/, Discord `paul_lauer`. Phone number and address are never shown on the site.
-- **Status line** (hidden in 00 Entry since 2026-12-22, `Job_Search_Above_Entry` in `Station00Entry.tsx`): open to internships and working-student roles in software, data or AI; available now, full-time during university breaks.
+- **Status line** (job search paused since 2026-12-22: chip in 00 Entry off via `Job_Search_Above_Entry` in `Station00Entry.tsx`, text removed from 05 Contact and the meta description): open to internships and working-student roles in software, data or AI; available now, full-time during university breaks.
 - **Private (later):** login-protected area: chat with Paul's local agent Astrid (Ollama on his PC), later access to his personal file system / Obsidian vault.
 - **Core Telemetry panel:** stays as designed for now (decorative). Planned later: live status of Paul's own devices, e.g. whether his Raspberry Pi is up.
 - **Undecided:** password mechanism.

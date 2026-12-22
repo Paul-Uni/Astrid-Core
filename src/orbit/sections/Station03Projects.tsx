@@ -52,7 +52,7 @@ export function Station03Projects() {
             astridcore.dev
           </h3>
           <Body>
-            My Personal Website (you are here). There is a personal backend that serves as a hub of sorts for my projects.
+            My personal website, with a private backend that serves as a hub for my projects.
           </Body>
           <Chips chips={["Figma", "Next.js", "Three.js", "Cloudflare","Claude Code"]} />
           <FooterLink tone="dusk" href="https://github.com/Paul-Uni/Astrid-Core">
@@ -78,11 +78,14 @@ export function Station03Projects() {
           </h3>
           <Body>
             A local AI desktop assistant using Ollama and Python for tool calling.
-             <br /><br />
-            Essentially I just wanted a local LLM that could do stuff I want without it leaving my PC / Network.
             <br /><br />
-            I started also just testing LLMs and experimenting with Context and memory management.
+            Essentially, I wanted a local LLM that can do things for me without my data leaving my PC or network.
+            <br /><br />
+            I also use it to experiment with local LLMs, especially context and memory management.
           </Body>
+          <Bullet>
+            Built my own message architecture, tool calling and skill system in Python.
+          </Bullet>
           <Chips chips={["Python", "Ollama", "Local LLMs", "Tool calling"]} />
           <FooterLink tone="dusk" href="https://github.com/Paul-Uni/Astrid">
             ↳ this site’s namesake · source on GitHub ↗

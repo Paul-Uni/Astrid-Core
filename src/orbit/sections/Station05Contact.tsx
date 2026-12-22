@@ -30,14 +30,6 @@ export function Station05Contact() {
           >
             {"Let’s talk."}
           </h2>
-          <p
-            className="font-sans text-body-m"
-            style={{ color: "var(--color-ice)" }}
-          >
-            Open to internships and working student roles in software,
-            data or AI. Available now, full-time during university breaks.
-          </p>
-
           <a
             href="mailto:ponyeikedi@gmail.com"
             className="group flex w-full items-center gap-4 py-3 max-md:gap-3"

@@ -29,7 +29,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Astrid-Core — Paul Onyeikedi",
   description:
-    "Paul Onyeikedi — C#/.NET developer and CS student at Ruhr-Universität Bochum. Open to internships and Werkstudent roles.",
+    "Paul Onyeikedi — C#/.NET developer and CS student at Ruhr-Universität Bochum.",
   metadataBase: new URL("https://astridcore.dev"),
   openGraph: {
     title: "Astrid-Core — Paul Onyeikedi",
