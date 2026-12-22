@@ -23,7 +23,9 @@ const LABEL =
  * filtered on the server to what this user may see (groupsFor).
  *
  * Two widths, like YouTube's: full (icon + text, pages listed under each group)
- * and a narrow rail (bigger icons only). The menu button at the top switches
+ * and a narrow rail (bigger icons only). Pages with their own icon (Projects:
+ * Astrid, Tracker) stay in the rail under their group's icon; the other pages
+ * fold away there. The menu button at the top switches
  * between them (next to it, "// CORE" in the full width). In the rail, a click
  * anywhere that isn't Home or Sign out also widens it, and a group icon widens
  * it with that group open.
@@ -102,7 +104,8 @@ export function Sidebar({
             pathname={pathname}
             collapsed={collapsed}
             holdsCurrent={group.id === holding}
-            open={!collapsed && open.includes(group.id)}
+            // In the rail, a group whose pages have icons stays open so they show.
+            open={collapsed ? hasRailItems(group) : open.includes(group.id)}
             onOpenChange={(o) => {
               if (collapsed) {
                 setGroupOpen(group.id, true);
@@ -142,6 +145,11 @@ export function Sidebar({
  * Icon in a fixed 24px box so its center stays put when the sidebar changes
  * width: 20px next to text, growing to 24px alone in the rail.
  */
+/** Does this group keep its pages in the rail (any page with an icon)? */
+function hasRailItems(group: CoreGroup) {
+  return group.items.some((i) => i.icon);
+}
+
 function RailIcon({ name, collapsed }: { name: IconName; collapsed: boolean }) {
   return (
     <span aria-hidden className="grid size-6 shrink-0 place-items-center">
@@ -168,12 +176,14 @@ function Group({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  // In the rail the group holding the current page glows like the page itself,
+  // unless that page shows in the rail with its own icon (then it glows itself).
+  const currentInRail = group.items.some((i) => i.icon && i.href === pathname);
   return (
     <Collapsible.Root open={open} onOpenChange={onOpenChange}>
       <Collapsible.Trigger
         title={collapsed ? group.label : undefined}
-        // In the rail the group holding the current page glows like the page itself.
-        aria-current={collapsed && holdsCurrent ? "true" : undefined}
+        aria-current={collapsed && holdsCurrent && !currentInRail ? "true" : undefined}
         className="core-nav group flex h-10 w-full items-center gap-3 px-3 font-mono text-mono-label uppercase text-ice/80"
       >
         <RailIcon name={GROUP_ICON[group.id] ?? "widgets"} collapsed={collapsed} />
@@ -186,11 +196,16 @@ function Group({
         </span>
       </Collapsible.Trigger>
       <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-[var(--dur-ui)] ease-[var(--ease-out)] data-[ending-style]:h-0 data-[starting-style]:h-0 motion-reduce:transition-none">
-        {/* Pages line up under the group label (past the icon). */}
+        {/* Pages line up under the group label (past the icon). Pages with their
+            own icon put it in the icon column, so it stays put in the rail. */}
         <ul>
           {group.items.map((item) =>
-            item.href ? (
+            item.icon ? (
               <li key={item.label}>
+                <IconItem item={item} icon={item.icon} pathname={pathname} collapsed={collapsed} />
+              </li>
+            ) : item.href ? (
+              <li key={item.label} className="group-data-[collapsed]/nav:hidden">
                 <Link
                   href={item.href}
                   aria-current={item.href === pathname ? "page" : undefined}
@@ -207,7 +222,7 @@ function Group({
             ) : (
               <li
                 key={item.label}
-                className="flex h-8 cursor-default items-center gap-3 pl-12 pr-3 text-body-m whitespace-nowrap text-ice/35"
+                className="flex h-8 cursor-default group-data-[collapsed]/nav:hidden items-center gap-3 pl-12 pr-3 text-body-m whitespace-nowrap text-ice/35"
                 aria-label={`${item.label} (not connected yet)`}
               >
                 <span aria-hidden className="size-2 rotate-45 border border-dashed border-current" />
@@ -219,5 +234,48 @@ function Group({
         </ul>
       </Collapsible.Panel>
     </Collapsible.Root>
+  );
+}
+
+/**
+ * A page with its own icon: icon in the same column as the group icons (center
+ * 36px from the left in both widths), label under the group label. Stays in the
+ * rail, where the label fades out and shows as a tooltip instead. Planned pages
+ * are dimmed and not clickable, like the ones without an icon.
+ */
+function IconItem({
+  item,
+  icon,
+  pathname,
+  collapsed,
+}: {
+  item: CoreGroup["items"][number];
+  icon: IconName;
+  pathname: string;
+  collapsed: boolean;
+}) {
+  const row = "flex h-10 items-center gap-3 px-3 text-body-m whitespace-nowrap";
+  if (!item.href)
+    return (
+      <div
+        title={collapsed ? `${item.label} (soon)` : undefined}
+        aria-label={`${item.label} (not connected yet)`}
+        className={`${row} cursor-default text-ice/35`}
+      >
+        <RailIcon name={icon} collapsed={collapsed} />
+        <span className={LABEL}>{item.label}</span>
+        <span className={`ml-auto font-mono text-mono-data ${LABEL}`}>soon</span>
+      </div>
+    );
+  return (
+    <Link
+      href={item.href}
+      aria-current={item.href === pathname ? "page" : undefined}
+      title={collapsed ? item.label : undefined}
+      className={`core-nav ${row} text-ice/75`}
+    >
+      <RailIcon name={icon} collapsed={collapsed} />
+      <span className={LABEL}>{item.label}</span>
+    </Link>
   );
 }

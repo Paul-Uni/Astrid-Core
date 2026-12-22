@@ -151,7 +151,9 @@ The role can only be changed from the command line, never from the browser (`inp
 
 **Two checks again:** the layout only *shows* the links you may use (`groupsFor`). The real check is `requireAccess("/core/...")` at the top of every page: no access → **404**, the same answer as for a page that doesn't exist, so a member can't even tell which admin pages exist.
 
-**To add a project:** add an item with `href: "/core/<name>"` and an `allow` list, create `src/app/(core)/core/<name>/page.tsx`, and start it with `await requireAccess("/core/<name>")`.
+- **`icon`** = the item's own icon, a name from `src/core/ui/icons.tsx`. Items with an icon stay in the collapsed sidebar (the rail) as one icon each, under their group's icon (Projects: Astrid, Tracker). Items without one fold away there.
+
+**To add a project:** step by step, with the exact files and lines, in [`src/core/README.md`](../src/core/README.md#add-a-project-to-core). Short version: an icon path in `icons.tsx`, an item with `href: "/core/<name>"`, `icon` and an `allow` list in `modules.ts`, and `src/app/(core)/core/<name>/page.tsx` starting with `await requireAccess("/core/<name>")`.
 
 ---
 
