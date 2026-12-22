@@ -12,6 +12,8 @@ const TOKENS = [
   "indigo-raised",
   "sky-mid",
   "light",
+  "split-red",
+  "split-blue",
 ] as const;
 
 export type PaletteToken = (typeof TOKENS)[number];

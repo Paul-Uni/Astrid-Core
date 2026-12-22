@@ -92,5 +92,9 @@ astrid-core-backup-codes-*.md
 public/materials/design-kit/tokens.css
 public/materials/design-kit/logo/*.svg
 
+# front page intro (written by scripts/intro.mjs)
+public/intro/
+src/orbit/intro/script.generated.ts
+
 # Obsidian settings, personal to each PC
 .obsidian/

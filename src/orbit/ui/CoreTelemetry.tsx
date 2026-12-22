@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { GlassPanel } from "./GlassPanel";
 
 type Row = {
@@ -36,6 +37,8 @@ export function CoreTelemetry() {
       className="flex flex-col gap-2.5 px-4.5 py-4"
       aria-label="Core telemetry (decorative)"
       data-power-style="boot"
+      // One stagger step after the hero panel (PanelPowerOn's STAGGER).
+      style={{ "--power-delay": "60ms" } as CSSProperties}
     >
       <p
         className="font-mono text-mono-label uppercase"

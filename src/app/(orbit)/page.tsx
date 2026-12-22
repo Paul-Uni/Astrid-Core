@@ -9,18 +9,20 @@ import { Station04Background } from "@/orbit/sections/Station04Background";
 import { Station05Contact } from "@/orbit/sections/Station05Contact";
 import { ScrollProgressDriver } from "@/orbit/effects/ScrollProgressDriver";
 import { PanelPowerOn } from "@/orbit/effects/PanelPowerOn";
+import { IntroCanvas } from "@/orbit/intro/IntroCanvas";
 import { StageLoader } from "@/orbit/scene/StageLoader";
 import { Tethers } from "@/orbit/chrome/Tethers";
 
 export default function Home() {
   return (
     <>
-      {/* CSS sky: shows before the WebGL stage loads and whenever WebGL is
-          unavailable. The stage paints over it once ready. */}
+      {/* CSS sky: shows until the intro's first frame and whenever WebGL is
+          unavailable. The intro paints over it, then the full scene (StageLoader). */}
       <div
         aria-hidden
         className="fixed inset-0 -z-10 sky-gradient"
       />
+      <IntroCanvas />
       <StageLoader />
       <Tethers />
 

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { STATIC_HEADERS } from "./src/core/server/securityHeaders";
 
 const nextConfig: NextConfig = {
@@ -26,8 +27,17 @@ const nextConfig: NextConfig = {
   },
   // Security headers on every response (the CSP is added per request in src/proxy.ts).
   async headers() {
-    return [{ source: "/:path*", headers: STATIC_HEADERS }];
+    return [
+      { source: "/:path*", headers: STATIC_HEADERS },
+      // The file name carries a hash of its content (scripts/intro.mjs): keep it forever.
+      { source: "/intro/:file", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    ];
   },
 };
 
-export default nextConfig;
+export default async function config(phase: string): Promise<NextConfig> {
+  // Dev only: the front page intro has its own bundle, rebuild it whenever its sources change.
+  // @ts-expect-error plain JavaScript, no types
+  if (phase === PHASE_DEVELOPMENT_SERVER) (await import("./scripts/intro.mjs")).watch();
+  return nextConfig;
+}

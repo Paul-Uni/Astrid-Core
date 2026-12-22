@@ -5,20 +5,19 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import type { PerspectiveCamera } from "three";
 import { usePrefersReducedMotion } from "@/orbit/hooks/usePrefersReducedMotion";
 import { readPalette } from "./palette";
-import { MOBILE_SCALE, PX_PER_UNIT, STREAM } from "./streamSpec";
+import { CAMERA_FOV } from "./framing";
+import { MOBILE_SCALE, PX_PER_UNIT, STILL_TIME, STREAM } from "./streamSpec";
 import { useIsMobile } from "./useIsMobile";
 import { Sky } from "./Sky";
 import { Dust } from "./Dust";
-import { Fragments, type CubeField } from "./Fragments";
-import { CalmZones } from "./calmZones";
+import { Fragments } from "./Fragments";
+import type { CubeField } from "./fields";
+import { CalmZoneTracker } from "./CalmZoneTracker";
 import { AdaptiveEffects } from "./Effects";
 import { Warmup } from "./Warmup";
 
-/** Same lens as the main stage, so the cubes read at the same size. */
-const CAMERA_FOV = 8;
 /** Looking down at the cubes like station 05 does. */
 const PITCH = (STREAM.end.pitchDeg * Math.PI) / 180;
-const STILL_TIME = 6;
 const CUBE_COUNT = { desktop: 70, mobile: 36 } as const;
 /** Cubes circle the form, spawning outside its column so they rarely cross the field. */
 const CUBE_FIELD: CubeField = { rMin: 3.2, rMax: 8.5, yMin: -1.5, yMax: 2 };
@@ -66,7 +65,7 @@ export default function LoginStage() {
         gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}
         fallback={null}
       >
-        <CalmZones />
+        <CalmZoneTracker />
         <LoginCamera scale={scale} />
         <Sky palette={palette} scale={scale} haze={0} />
         <Dust palette={palette} scale={scale} still={still} mobile={isMobile} />
