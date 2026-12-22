@@ -56,6 +56,7 @@ export function SocialNode({ platform, label, href, copyValue }: SocialNodeProps
           aria-hidden
           src={`/icons/${platform}.${platform === "linkedin" ? "svg" : "png"}`}
           alt=""
+          loading="lazy"
           className="pointer-events-none absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2"
         />
       </span>

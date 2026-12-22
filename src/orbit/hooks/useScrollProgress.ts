@@ -1,37 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { useScrollStore, writeFromSections } from "@/orbit/store/useScrollStore";
-import { CAMERA_PITCH, MOBILE_BREAKPOINT, MOBILE_SCALE, STREAM } from "@/orbit/scene/streamSpec";
-
-/**
- * Stream speed relative to the page: the camera depth is scrollY × scale, so
- * the stream moves in lockstep with the content (no lag, constant rate).
- * The scale is chosen so that at the end of the page the emitter at the
- * bottom of the stream sits exactly under the Core Gate lock.
- */
-function measureStreamScale(contactLanding: number) {
-  const anchor = document.querySelector<HTMLElement>("[data-core-anchor]");
-  if (!anchor) return;
-  const rect = anchor.getBoundingClientRect();
-  const anchorDocY = rect.top + window.scrollY + rect.height / 2;
-  const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-  const mobile = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`).matches;
-  // Desktop: line up at the contact landing (a rail jump shows the lock in place).
-  // Phones: station 05 is taller than the screen and Enter Core sits at its
-  // bottom, so line up at the end of the page, where it is read.
-  const end = mobile ? maxScroll : Math.min(contactLanding, maxScroll);
-  if (end <= 0) return;
-  const scale = mobile ? MOBILE_SCALE : 1;
-  // At scrollY = end the emitter must sit at the anchor's viewport y.
-  // The camera looks at the viewport center; stream distances from there
-  // appear × scale × cos(pitch) on screen.
-  const half = window.innerHeight / 2;
-  const anchorViewY = anchorDocY - end;
-  const s =
-    (STREAM.emitter.cy - (anchorViewY - half) / (scale * Math.cos(CAMERA_PITCH)) - half / scale) / end;
-  useScrollStore.setState({ streamScale: Math.min(1.6, Math.max(0.4, s)) });
-}
+import { measureLayout, viewAt } from "@/orbit/store/scrollView";
+import { useScrollStore, writeView } from "@/orbit/store/useScrollStore";
 
 /**
  * Drives the scroll store (camera, HUD, orbit rail) from the page scroll.
@@ -51,34 +22,14 @@ export function useScrollProgress() {
     let raf = 0;
 
     const measure = () => {
-      const sections = Array.from(
-        document.querySelectorAll<HTMLElement>("[data-station]"),
-      ).sort((a, b) => a.offsetTop - b.offsetTop);
-      landings = sections.map((s) => {
-        // Read the margin from CSS so the rule lives in one place and
-        // follows CTRL+zoom (it's in rem).
-        const margin = parseFloat(getComputedStyle(s).scrollMarginTop) || 0;
-        return Math.max(0, s.offsetTop - margin);
-      });
-      if (landings.length) measureStreamScale(landings[landings.length - 1]!);
+      const layout = measureLayout();
+      landings = layout.landings;
+      useScrollStore.setState({ streamScale: layout.streamScale });
     };
 
     const update = () => {
       raf = 0;
-      if (landings.length < 2) return;
-
-      const scrollY = window.scrollY;
-      let current = 0;
-      for (let i = landings.length - 1; i >= 0; i--) {
-        if (landings[i]! <= scrollY) {
-          current = i;
-          break;
-        }
-      }
-      const next = Math.min(current + 1, landings.length - 1);
-      const span = Math.max(1, landings[next]! - landings[current]!);
-      const frac = Math.max(0, Math.min(1, (scrollY - landings[current]!) / span));
-      writeFromSections(current, frac);
+      if (landings.length > 1) writeView(viewAt(landings, window.scrollY));
     };
 
     const schedule = () => {

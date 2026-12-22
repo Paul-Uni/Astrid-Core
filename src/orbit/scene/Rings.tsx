@@ -10,33 +10,24 @@ import { RENDER_ORDER } from "./streamSpec";
 
 /** All level rings of the stream, slowly counter-rotating around the beam. */
 export function Rings({ palette, still, stillTime }: { palette: Palette; still: boolean; stillTime: number }) {
-  const geometry = useMemo(
-    () => buildRingGeometry({
-        cyan: palette["vex-cyan"],
-        ice: palette.ice,
-        magenta: palette["magenta-core"],
-        steel: palette.steel,
-        indigoRaised: palette["indigo-raised"],
-      }),
-    [palette],
-  );
-  const materials = useMemo(
-    () => ({
-      blocksBack: createRingMaterial("back", true),
-      blocksFront: createRingMaterial("front", true),
-      linesBack: createRingMaterial("back", false),
-      linesFront: createRingMaterial("front", false),
-    }),
-    [],
-  );
+  const geometry = useMemo(() => buildRingGeometry(), []);
+  const materials = useMemo(() => {
+    const colors = { cyan: palette["vex-cyan"], ice: palette.ice, magenta: palette["magenta-core"] };
+    return {
+      blocksBack: createRingMaterial("back", true, colors),
+      blocksFront: createRingMaterial("front", true, colors),
+      linesBack: createRingMaterial("back", false, colors),
+      linesFront: createRingMaterial("front", false, colors),
+    };
+  }, [palette]);
   useEffect(
     () => () => {
       geometry.blocks.dispose();
       geometry.lines.dispose();
-      Object.values(materials).forEach((m) => m.dispose());
     },
-    [geometry, materials],
+    [geometry],
   );
+  useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
 
   const group = useRef<Group>(null);
   useFrame(({ clock, camera }) => {

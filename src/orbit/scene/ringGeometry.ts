@@ -1,15 +1,15 @@
-import { BufferAttribute, BufferGeometry, type Color } from "three";
+import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry } from "three";
 import { pick, range, seededRandom, type Rng } from "./random";
 import { RING_CLUSTERS, toWorld, toWorldY } from "./streamSpec";
 
 /**
- * Builds every ring of the stream into two static geometries:
- * - `blocks`: solid ring blocks (triangles)
+ * Every ring of the stream, as two instanced geometries:
+ * - `blocks`: solid ring blocks (curved boxes)
  * - `lines`:  hairlines and ticks (line segments)
  *
- * Each vertex carries its ring's spin speed (`aSpin`, rad/s, signed) so the
- * vertex shader rotates rings around the beam axis. One geometry for all
- * rings keeps the whole ring system to a couple of draw calls.
+ * There is only one box and one line; per copy a few numbers say where on the ring it sits, and the
+ * vertex shader bends it there and turns it around the beam (createRingMaterial). That keeps the
+ * whole ring system at two draw calls per side, and quick to build: the intro needs it on the first paint.
  *
  * Ring types follow DESIGN.md "Rings" (1–5), with turn periods from
  * "Ambient stream motion" (±20% per ring, alternating direction in a cluster).
@@ -20,120 +20,86 @@ type RingType = 1 | 2 | 3 | 4 | 5;
 /** Seconds per full turn, per ring type. */
 const TURN_PERIOD: Record<RingType, number> = { 1: 40, 2: 55, 3: 70, 4: 60, 5: 90 };
 
-type RingColors = { cyan: Color; ice: Color; magenta: Color; steel: Color; indigoRaised: Color };
+/** Which of the material's colors a piece has. */
+const CYAN = 0;
+const ICE = 1;
+const MAGENTA = 2;
 
-/**
- * Vertex data in typed arrays that double when full. This runs for every ring vertex while the
- * stage mounts, on the main thread: plain number[] growth and temp arrays made it a long task.
- */
-class Builder {
-  private n = 0;
-  private cap = 4096;
-  private pos = new Float32Array(this.cap * 3);
-  private nrm = new Float32Array(this.cap * 3);
-  private col = new Float32Array(this.cap * 3);
-  private alpha = new Float32Array(this.cap);
-  private spin = new Float32Array(this.cap);
+/** What all pieces of one ring share: height (world), spin (rad/s, signed), level from the top. */
+type Ring = { y: number; spin: number; level: number };
 
-  private grow() {
-    this.cap *= 2;
-    const bigger = (a: Float32Array, size: number) => {
-      const b = new Float32Array(this.cap * size);
-      b.set(a);
-      return b;
-    };
-    this.pos = bigger(this.pos, 3);
-    this.nrm = bigger(this.nrm, 3);
-    this.col = bigger(this.col, 3);
-    this.alpha = bigger(this.alpha, 1);
-    this.spin = bigger(this.spin, 1);
+/** Collects copies: the piece's angles and radii, then height, thickness, opacity, spin, then color and level. */
+class Pieces {
+  private arc: number[] = [];
+  private place: number[] = [];
+  private look: number[] = [];
+
+  add(a0: number, a1: number, r0: number, r1: number, y: number, h: number, color: number, alpha: number, ring: Ring) {
+    this.arc.push(a0, a1, r0, r1);
+    this.place.push(y, h, alpha, ring.spin);
+    this.look.push(color, ring.level);
   }
 
-  private push(p: [number, number, number], n: [number, number, number], c: Color, a: number, s: number) {
-    if (this.n === this.cap) this.grow();
-    const i = this.n++;
-    const i3 = i * 3;
-    this.pos[i3] = p[0];
-    this.pos[i3 + 1] = p[1];
-    this.pos[i3 + 2] = p[2];
-    this.nrm[i3] = n[0];
-    this.nrm[i3 + 1] = n[1];
-    this.nrm[i3 + 2] = n[2];
-    this.col[i3] = c.r;
-    this.col[i3 + 1] = c.g;
-    this.col[i3 + 2] = c.b;
-    this.alpha[i] = a;
-    this.spin[i] = s;
-  }
-
-  quad(
-    p0: [number, number, number], p1: [number, number, number],
-    p2: [number, number, number], p3: [number, number, number],
-    n: [number, number, number], c: Color, a: number, s: number,
-  ) {
-    this.push(p0, n, c, a, s);
-    this.push(p1, n, c, a, s);
-    this.push(p2, n, c, a, s);
-    this.push(p0, n, c, a, s);
-    this.push(p2, n, c, a, s);
-    this.push(p3, n, c, a, s);
-  }
-
-  segment(p0: [number, number, number], p1: [number, number, number], c: Color, a: number, s: number) {
-    this.push(p0, [0, 1, 0], c, a, s);
-    this.push(p1, [0, 1, 0], c, a, s);
-  }
-
-  geometry() {
-    const g = new BufferGeometry();
-    const n = this.n;
-    g.setAttribute("position", new BufferAttribute(this.pos.slice(0, n * 3), 3));
-    g.setAttribute("normal", new BufferAttribute(this.nrm.slice(0, n * 3), 3));
-    g.setAttribute("aColor", new BufferAttribute(this.col.slice(0, n * 3), 3));
-    g.setAttribute("aAlpha", new BufferAttribute(this.alpha.slice(0, n), 1));
-    g.setAttribute("aSpin", new BufferAttribute(this.spin.slice(0, n), 1));
-    g.computeBoundingSphere();
+  /** `position` of the shared shape: x along the angle, y across the ring, z up (−0.5..0.5). `normal.y` = 1 on the top face. */
+  geometry(position: number[], normal: number[], index?: number[]) {
+    const g = new InstancedBufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(position), 3));
+    g.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
+    if (index) g.setIndex(new BufferAttribute(new Uint16Array(index), 1));
+    g.setAttribute("aArc", new InstancedBufferAttribute(new Float32Array(this.arc), 4));
+    g.setAttribute("aPlace", new InstancedBufferAttribute(new Float32Array(this.place), 4));
+    g.setAttribute("aLook", new InstancedBufferAttribute(new Float32Array(this.look), 2));
+    g.instanceCount = this.arc.length / 4;
     return g;
   }
 }
 
-const at = (r: number, a: number, y: number): [number, number, number] => [Math.cos(a) * r, y, Math.sin(a) * r];
-
-/** A curved block: annular sector from angle a0 to a1, radius rIn..rOut, centered on y with height h. Bottom face skipped (camera always looks down). */
-function block(b: Builder, a0: number, a1: number, rIn: number, rOut: number, y: number, h: number, c: Color, alpha: number, spin: number) {
-  const top = y + h / 2;
-  const bot = y - h / 2;
-  const mid = (a0 + a1) / 2;
-  const radial: [number, number, number] = [Math.cos(mid), 0, Math.sin(mid)];
-  b.quad(at(rIn, a0, top), at(rIn, a1, top), at(rOut, a1, top), at(rOut, a0, top), [0, 1, 0], c, alpha, spin);
-  b.quad(at(rOut, a0, bot), at(rOut, a0, top), at(rOut, a1, top), at(rOut, a1, bot), radial, c, alpha, spin);
-  b.quad(at(rIn, a1, bot), at(rIn, a1, top), at(rIn, a0, top), at(rIn, a0, bot), [-radial[0], 0, -radial[2]], c, alpha, spin);
-  b.quad(at(rIn, a0, bot), at(rIn, a0, top), at(rOut, a0, top), at(rOut, a0, bot), [Math.sin(a0), 0, -Math.cos(a0)], c, alpha, spin);
-  b.quad(at(rOut, a1, bot), at(rOut, a1, top), at(rIn, a1, top), at(rIn, a1, bot), [-Math.sin(a1), 0, Math.cos(a1)], c, alpha, spin);
+/** The shared box: top, outer, inner and the two end faces. No bottom (the camera always looks down). */
+function box() {
+  const [t, b] = [0.5, -0.5];
+  const faces = [
+    [[0, 0, t], [1, 0, t], [1, 1, t], [0, 1, t]],
+    [[0, 1, b], [0, 1, t], [1, 1, t], [1, 1, b]],
+    [[1, 0, b], [1, 0, t], [0, 0, t], [0, 0, b]],
+    [[0, 0, b], [0, 0, t], [0, 1, t], [0, 1, b]],
+    [[1, 1, b], [1, 1, t], [1, 0, t], [1, 0, b]],
+  ];
+  return {
+    position: faces.flat(2),
+    normal: faces.flatMap((f, i) => f.flatMap(() => [0, i === 0 ? 1 : 0, 0])),
+    index: faces.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((v) => i * 4 + v)),
+  };
 }
 
-/** A circle (or arc) of line segments. */
-function circle(l: Builder, r: number, y: number, c: Color, alpha: number, spin: number, a0 = 0, a1 = Math.PI * 2) {
-  const steps = Math.max(24, Math.ceil(((a1 - a0) * r) / 0.04));
-  for (let i = 0; i < steps; i++) {
-    const t0 = a0 + ((a1 - a0) * i) / steps;
-    const t1 = a0 + ((a1 - a0) * (i + 1)) / steps;
-    l.segment(at(r, t0, y), at(r, t1, y), c, alpha, spin);
-  }
+const TAU = Math.PI * 2;
+const px = toWorld;
+
+/** A curved block from angle a0 to a1, radius rIn..rOut, centered on the ring's height, h thick. */
+function block(b: Pieces, ring: Ring, a0: number, a1: number, rIn: number, rOut: number, h: number, color: number, alpha: number) {
+  b.add(a0, a1, rIn, rOut, ring.y, h, color, alpha, ring);
+}
+
+/** A full circle of line segments, just long enough to stay within 0.05px of the true circle. */
+function circle(l: Pieces, ring: Ring, r: number, y: number, alpha: number) {
+  const steps = Math.max(24, Math.ceil((TAU * r) / Math.sqrt(8 * r * px(0.05))));
+  for (let i = 0; i < steps; i++) l.add((TAU * i) / steps, (TAU * (i + 1)) / steps, r, r, y, 0, CYAN, alpha, ring);
+}
+
+/** `n` short radial lines around the ring. */
+function ticks(l: Pieces, ring: Ring, n: number, r0: number, r1: number, y: number, alpha: number) {
+  for (let i = 0; i < n; i++) l.add((TAU * i) / n, (TAU * i) / n, r0, r1, y, 0, CYAN, alpha, ring);
 }
 
 /** Long arc made of short contiguous blocks so it curves smoothly. */
-function arc(b: Builder, a0: number, a1: number, rIn: number, rOut: number, y: number, h: number, c: Color, alpha: number, spin: number) {
+function arc(b: Pieces, ring: Ring, a0: number, a1: number, rIn: number, rOut: number, h: number, alpha: number) {
   const steps = Math.max(2, Math.ceil((a1 - a0) / 0.1));
   for (let i = 0; i < steps; i++) {
-    block(b, a0 + ((a1 - a0) * i) / steps, a0 + ((a1 - a0) * (i + 1)) / steps, rIn, rOut, y, h, c, alpha, spin);
+    block(b, ring, a0 + ((a1 - a0) * i) / steps, a0 + ((a1 - a0) * (i + 1)) / steps, rIn, rOut, h, CYAN, alpha);
   }
 }
 
-const px = toWorld;
-
-function buildRing(type: RingType, r: number, y: number, spin: number, rng: Rng, colors: RingColors, b: Builder, l: Builder) {
-  const TAU = Math.PI * 2;
+function buildRing(type: RingType, r: number, ring: Ring, rng: Rng, b: Pieces, l: Pieces) {
+  const { y } = ring;
   switch (type) {
     case 1: {
       // Small, thin, 3–4 long segments.
@@ -141,7 +107,7 @@ function buildRing(type: RingType, r: number, y: number, spin: number, rng: Rng,
       const offset = rng() * TAU;
       for (let i = 0; i < n; i++) {
         const a0 = offset + (TAU * i) / n;
-        arc(b, a0, a0 + (TAU / n) * range(rng, 0.55, 0.8), r - px(2), r + px(2), y, px(3), colors.cyan, 0.95, spin);
+        arc(b, ring, a0, a0 + (TAU / n) * range(rng, 0.55, 0.8), r - px(2), r + px(2), px(3), 0.95);
       }
       break;
     }
@@ -150,9 +116,9 @@ function buildRing(type: RingType, r: number, y: number, spin: number, rng: Rng,
       const n = Math.round(range(rng, 48, 72));
       for (let i = 0; i < n; i++) {
         const a0 = (TAU * i) / n;
-        block(b, a0, a0 + (TAU / n) * 0.62, r - px(5), r + px(5), y, px(7), colors.cyan, 0.95, spin);
+        block(b, ring, a0, a0 + (TAU / n) * 0.62, r - px(5), r + px(5), px(7), CYAN, 0.95);
       }
-      circle(l, r - px(10), y, colors.cyan, 0.7, spin);
+      circle(l, ring, r - px(10), y, 0.7);
       break;
     }
     case 3: {
@@ -161,13 +127,10 @@ function buildRing(type: RingType, r: number, y: number, spin: number, rng: Rng,
       for (let i = 0; i < n; i++) {
         if (rng() < 0.25) continue;
         const a0 = (TAU * i) / n;
-        block(b, a0, a0 + (TAU / n) * range(rng, 0.3, 0.8), r - px(1.5), r + px(1.5), y, px(2), colors.ice, 0.35, spin);
+        block(b, ring, a0, a0 + (TAU / n) * range(rng, 0.3, 0.8), r - px(1.5), r + px(1.5), px(2), ICE, 0.35);
       }
-      circle(l, r + px(6), y, colors.cyan, 0.3, spin);
-      for (let i = 0; i < 72; i++) {
-        const a = (TAU * i) / 72;
-        l.segment(at(r + px(6), a, y), at(r + px(11), a, y), colors.cyan, 0.35, spin);
-      }
+      circle(l, ring, r + px(6), y, 0.3);
+      ticks(l, ring, 72, r + px(6), r + px(11), y, 0.35);
       break;
     }
     case 4: {
@@ -178,20 +141,17 @@ function buildRing(type: RingType, r: number, y: number, spin: number, rng: Rng,
         if (rng() < 0.12) continue;
         const a0 = (TAU * i) / n;
         const chunk = rng() < 0.18;
-        const color = i === magentaAt ? colors.magenta : colors.cyan;
-        block(b, a0, a0 + (TAU / n) * (chunk ? 0.9 : 0.7), r - px(chunk ? 10 : 7), r + px(7), y, px(chunk ? 14 : 9), color, 0.95, spin);
+        const color = i === magentaAt ? MAGENTA : CYAN;
+        block(b, ring, a0, a0 + (TAU / n) * (chunk ? 0.9 : 0.7), r - px(chunk ? 10 : 7), r + px(7), px(chunk ? 14 : 9), color, 0.95);
       }
-      circle(l, r - px(14), y + px(3), colors.cyan, 0.45, spin);
-      for (let i = 0; i < 120; i++) {
-        const a = (TAU * i) / 120;
-        l.segment(at(r - px(14), a, y + px(3)), at(r - px(18), a, y + px(3)), colors.cyan, 0.4, spin);
-      }
+      circle(l, ring, r - px(14), y + px(3), 0.45);
+      ticks(l, ring, 120, r - px(14), r - px(18), y + px(3), 0.4);
       break;
     }
     case 5: {
       // Large, 1–3 fine lines around the stream.
       const lines = 1 + Math.floor(rng() * 3);
-      for (let i = 0; i < lines; i++) circle(l, r + px(7 * i), y, colors.cyan, 0.45 - i * 0.1, spin);
+      for (let i = 0; i < lines; i++) circle(l, ring, r + px(7 * i), y, 0.45 - i * 0.1);
       break;
     }
   }
@@ -203,16 +163,23 @@ function typeForDiameter(d: number, rng: Rng): RingType {
   return pick(rng, [1, 2] as const);
 }
 
-export function buildRingGeometry(colors: RingColors, seed = 20261024) {
+/** Depths of a cluster's 2–3 levels, px. */
+const levelsOf = (top: number, bottom: number) => {
+  const count = bottom - top > 110 ? 3 : 2;
+  return Array.from({ length: count }, (_, i) => top + ((bottom - top) * i) / (count - 1));
+};
+
+/** Depth of every ring level, top to bottom, px. The intro switches them on in this order. */
+export const RING_LEVELS = RING_CLUSTERS.flatMap(([top, bottom]) => levelsOf(top, bottom));
+
+export function buildRingGeometry(seed = 20261024) {
   const rng = seededRandom(seed);
-  const blocks = new Builder();
-  const lines = new Builder();
+  const blocks = new Pieces();
+  const lines = new Pieces();
+  let above = 0; // levels in the clusters before this one
 
   for (const [top, bottom, diameters] of RING_CLUSTERS) {
-    const levelCount = bottom - top > 110 ? 3 : 2;
-    const levels = Array.from({ length: levelCount }, (_, i) =>
-      top + ((bottom - top) * i) / (levelCount - 1),
-    );
+    const levels = levelsOf(top, bottom);
     const clusterDir = rng() < 0.5 ? 1 : -1;
 
     // Spread the cluster's rings over its levels, every level gets at least one.
@@ -222,15 +189,20 @@ export function buildRingGeometry(colors: RingColors, seed = 20261024) {
       [sorted[i], sorted[j]] = [sorted[j]!, sorted[i]!];
     }
     sorted.forEach((d, i) => {
-      const levelIndex = i < levelCount ? i : Math.floor(rng() * levelCount);
+      const levelIndex = i < levels.length ? i : Math.floor(rng() * levels.length);
       const type = typeForDiameter(d, rng);
       const period = TURN_PERIOD[type] * range(rng, 0.8, 1.2);
       // Neighbouring levels counter-rotate.
       const dir = clusterDir * (levelIndex % 2 === 0 ? 1 : -1);
-      const spin = (dir * Math.PI * 2) / period;
-      buildRing(type, toWorld(d / 2), toWorldY(levels[levelIndex]!), spin, rng, colors, blocks, lines);
+      const ring = { y: toWorldY(levels[levelIndex]!), spin: (dir * TAU) / period, level: above + levelIndex };
+      buildRing(type, toWorld(d / 2), ring, rng, blocks, lines);
     });
+    above += levels.length;
   }
 
-  return { blocks: blocks.geometry(), lines: lines.geometry() };
+  const { position, normal, index } = box();
+  return {
+    blocks: blocks.geometry(position, normal, index),
+    lines: lines.geometry([0, 0, 0, 1, 1, 0], [0, 1, 0, 0, 1, 0]),
+  };
 }

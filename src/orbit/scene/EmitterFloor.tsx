@@ -60,10 +60,10 @@ function polarSheet(radius: number) {
  * into. The Core lock lies over the well's mouth (CoreLock).
  */
 export function EmitterFloor({ palette }: { palette: Palette }) {
-  const { floor, well, cy } = STREAM.emitter;
+  const { floor, well, wave, cy } = STREAM.emitter;
   const floorMaterial = useMemo(
-    () => createFloorMaterial({ cyan: palette["vex-cyan"], ice: palette.ice, dusk: palette["dusk-pink"] }, floor, well, pulseUniforms, STREAM.end.floor),
-    [palette, floor, well],
+    () => createFloorMaterial({ cyan: palette["vex-cyan"], ice: palette.ice, dusk: palette["dusk-pink"] }, floor, well, pulseUniforms, STREAM.end.floor, wave),
+    [palette, floor, well, wave],
   );
   const geometry = useMemo(() => polarSheet(toWorld(floor.radius)), [floor.radius]);
   useEffect(() => () => floorMaterial.dispose(), [floorMaterial]);

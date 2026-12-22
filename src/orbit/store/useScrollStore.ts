@@ -1,7 +1,8 @@
 "use client";
 
 import { create } from "zustand";
-import { STATIONS, type StationId } from "@/orbit/tokens/stations";
+import type { StationId } from "@/orbit/tokens/stations";
+import type { viewAt } from "./scrollView";
 
 export type ScrollState = {
   /** Global page progress, 0..1 (document-relative). */
@@ -23,9 +24,6 @@ export type ScrollState = {
   streamScale: number;
 };
 
-const DEPTH_MAX = STATIONS[STATIONS.length - 1]!.depth;
-const THETA_MAX = STATIONS[STATIONS.length - 1]!.theta;
-
 export const useScrollStore = create<ScrollState>(() => ({
   progress: 0,
   station: 0,
@@ -37,36 +35,15 @@ export const useScrollStore = create<ScrollState>(() => ({
   streamScale: 1,
 }));
 
-/**
- * Writes scroll state derived from which DOM section is active and how
- * far through it we've scrolled.
- *
- * Called from the rAF reader (useScrollProgress hook). Honours whatever
- * heights the sections actually have in the DOM, so jumping to a `#slug`
- * lights up the matching rail diamond regardless of per-section height.
- */
-export function writeFromSections(currentIndex: number, frac: number) {
-  const clampedFrac = Math.max(0, Math.min(1, frac));
-  const safeIndex = Math.max(0, Math.min(currentIndex, STATIONS.length - 1));
-  const nextIndex = Math.min(safeIndex + 1, STATIONS.length - 1);
-
-  const a = STATIONS[safeIndex]!;
-  const b = STATIONS[nextIndex]!;
-
-  const thetaExact = a.theta + (b.theta - a.theta) * clampedFrac;
-  const depthExact = a.depth + (b.depth - a.depth) * clampedFrac;
-  const stationId = (clampedFrac >= 0.5 ? nextIndex : safeIndex) as StationId;
-  const progress = (safeIndex + clampedFrac) / (STATIONS.length - 1);
-
+/** Writes where the page stands (scrollView.ts). Called by the scroll reader (useScrollProgress). */
+export function writeView({ station, frac, theta, depth, progress }: ReturnType<typeof viewAt>) {
   useScrollStore.setState({
     progress,
-    station: stationId,
-    stationFrac: clampedFrac,
-    theta: Math.round(thetaExact),
-    depth: Math.round(depthExact),
-    thetaExact,
-    depthExact,
+    station,
+    stationFrac: frac,
+    theta: Math.round(theta),
+    depth: Math.round(depth),
+    thetaExact: theta,
+    depthExact: depth,
   });
 }
-
-export const SCROLL_LIMITS = { DEPTH_MAX, THETA_MAX } as const;

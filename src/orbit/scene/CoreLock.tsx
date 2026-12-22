@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { EdgesGeometry, type Group, type Mesh, Path, RingGeometry, type ShaderMaterial, Shape, ShapeGeometry } from "three";
-import { createLockEdgeMaterial, createLockMaterial, createLockShadowMaterial } from "./materials";
+import { createLockEdgeMaterial, createLockMaterial, createLockRingMaterial } from "./materials";
 import { pulseUniforms } from "./corePulse";
 import type { Palette } from "./palette";
 import { RENDER_ORDER, STREAM, toWorld, toWorldY } from "./streamSpec";
@@ -82,17 +82,17 @@ function lockShapes({ body, shackle, keyhole }: LockSpec) {
  * The Core lock (References/"example lock"): one flat padlock of
  * translucent dark glass lying over the gravity well's mouth like a lid,
  * hovering `lock.hover` px above the sheet with a slow bob, turned to match
- * the floor grid. The beam drops through its keyhole into the throat. A soft
- * glow ring on the sheet below is its shadow. Lit by the core heartbeat
+ * the floor grid. The beam drops through its keyhole into the throat. A
+ * data disk of its own lies on the sheet below (createLockRingMaterial). Lit by the core heartbeat
  * (corePulse). Ice / vex-cyan glass and edge; Enter Core hover turns the
  * edge magenta (eased by the boost value).
  */
 export function CoreLock({ palette, still, stillTime }: { palette: Palette; still: boolean; stillTime: number }) {
   const { lock, cy, well } = STREAM.emitter;
-  const { fill, edges, shadow } = useMemo(() => {
+  const { fill, edges, ring } = useMemo(() => {
     const fill = new ShapeGeometry(lockShapes(lock), 24);
-    const reach = lock.shadow.r + lock.shadow.width * 2;
-    return { fill, edges: new EdgesGeometry(fill), shadow: new RingGeometry(0, reach, 96, 1) };
+    const ring = new RingGeometry(lock.ring[0]!.r0 - 2, lock.ring[lock.ring.length - 1]!.r1 + 2, 96, 1);
+    return { fill, edges: new EdgesGeometry(fill), ring };
   }, [lock]);
   const material = useMemo(
     () =>
@@ -106,31 +106,35 @@ export function CoreLock({ palette, still, stillTime }: { palette: Palette; stil
     () => createLockEdgeMaterial({ rest: palette["vex-cyan"], hover: palette["magenta-core"], light: palette.light }, pulseUniforms),
     [palette],
   );
-  const shadowMaterial = useMemo(
-    () => createLockShadowMaterial({ rest: palette["vex-cyan"], hover: palette["magenta-core"] }, lock.shadow, pulseUniforms),
+  const ringMaterial = useMemo(
+    () => createLockRingMaterial({ rest: palette["vex-cyan"], hover: palette["magenta-core"], light: palette.ice }, lock.ring, pulseUniforms),
     [palette, lock],
   );
   useEffect(
     () => () => {
       fill.dispose();
       edges.dispose();
-      shadow.dispose();
+      ring.dispose();
     },
-    [fill, edges, shadow],
+    [fill, edges, ring],
   );
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => () => edgeMaterial.dispose(), [edgeMaterial]);
-  useEffect(() => () => shadowMaterial.dispose(), [shadowMaterial]);
+  useEffect(() => () => ringMaterial.dispose(), [ringMaterial]);
 
-  // Bob: ±lock.bob px around the hover height; the shadow ring follows (brighter, tighter when lower).
+  // Bob: ±lock.bob px around the hover height; the ring below follows (brighter when lower).
   const sheetY = toWorldY(cy + well.drop - LIFT);
   const body = useRef<Group>(null);
-  const shadowMesh = useRef<Mesh>(null);
+  const ringMesh = useRef<Mesh>(null);
   useFrame(({ clock }) => {
     const t = still ? stillTime : clock.elapsedTime;
     const s = still ? 0 : Math.sin((t * Math.PI * 2) / lock.bobPeriod);
     if (body.current) body.current.position.y = sheetY + toWorld(lock.hover + lock.bob * s);
-    if (shadowMesh.current) (shadowMesh.current.material as ShaderMaterial).uniforms.uLift!.value = 0.5 + 0.5 * s;
+    if (ringMesh.current) {
+      const { uniforms } = ringMesh.current.material as ShaderMaterial;
+      uniforms.uLift!.value = 0.5 + 0.5 * s;
+      uniforms.uTime!.value = t;
+    }
   });
 
   return (
@@ -139,7 +143,7 @@ export function CoreLock({ palette, still, stillTime }: { palette: Palette; stil
         <mesh renderOrder={LOCK_ORDER} geometry={fill} material={material} />
         <lineSegments renderOrder={LOCK_ORDER} geometry={edges} material={edgeMaterial} />
       </group>
-      <mesh ref={shadowMesh} position={[0, sheetY, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={toWorld(1)} renderOrder={RENDER_ORDER.back} geometry={shadow} material={shadowMaterial} />
+      <mesh ref={ringMesh} position={[0, sheetY, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={toWorld(1)} renderOrder={RENDER_ORDER.back} geometry={ring} material={ringMaterial} />
     </group>
   );
 }
