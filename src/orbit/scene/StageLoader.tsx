@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { getIntro } from "@/orbit/intro/handover";
+import { useScrollStore } from "@/orbit/store/useScrollStore";
 
-/** Panels boot first (fonts + up to ~0.6s of power-on); the stage mounts after, so its first frame can't hold them back. */
+/** Panels boot first (up to ~0.6s of power-on); the stage mounts this long after the boot started, so its first frame can't hold them back. */
 const MOUNT_DELAY = 700;
 
 /**
@@ -16,9 +18,14 @@ function useAfterBoot(preload: () => Promise<unknown>) {
   const [go, setGo] = useState(false);
   useEffect(() => {
     void preload();
-    // PanelPowerOn flags `powerReady` in its own effect, which runs after this one: read it a tick later.
+    // PanelPowerOn flags `powerReady` (and `boot`, if nothing did yet) in its own effect, which runs after
+    // this one: read them a tick later. On a slow connection the boot is long over by now: no extra wait.
     let id = window.setTimeout(() => {
-      id = window.setTimeout(() => setGo(true), document.documentElement.dataset.powerReady ? MOUNT_DELAY : 0);
+      const { powerReady, boot } = document.documentElement.dataset;
+      const panels = powerReady ? Number(boot) + MOUNT_DELAY : 0;
+      // Never in the middle of the intro's build-up: setting up WebGL would make it stutter.
+      const intro = getIntro()?.end ?? 0;
+      id = window.setTimeout(() => setGo(true), Math.max(0, Math.max(panels, intro) - performance.now()));
     }, 0);
     return () => window.clearTimeout(id);
   }, [preload]);
@@ -31,6 +38,15 @@ const Stage = dynamic(loadStage, { ssr: false });
 
 export function StageLoader() {
   const go = useAfterBoot(loadStage);
+  // The intro runs outside React: tell it where the page is scrolled to.
+  useEffect(() => {
+    const push = () => {
+      const { thetaExact, progress, streamScale } = useScrollStore.getState();
+      Object.assign(getIntro()?.view ?? {}, { theta: thetaExact, progress, streamScale });
+    };
+    push();
+    return useScrollStore.subscribe(push);
+  }, []);
   return go ? <Stage /> : null;
 }
 

@@ -1,6 +1,3 @@
-"use client";
-
-import { useFrame } from "@react-three/fiber";
 import { Vector4 } from "three";
 
 /**
@@ -44,20 +41,16 @@ export const calmGLSL = /* glsl */ `
 
 const SELECTOR = "[data-calm]";
 
-/** Reads the calm boxes on screen once per frame (layout reads only, no writes). */
-export function CalmZones() {
-  useFrame(({ gl, size }) => {
-    const dpr = gl.getPixelRatio();
-    const { uCalmRects, uCalmCount, uCalmFeather } = calmUniforms;
-    let n = 0;
-    for (const el of document.querySelectorAll(SELECTOR)) {
-      if (n >= CALM.max) break;
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 || r.bottom < 0 || r.top > size.height || r.right < 0 || r.left > size.width) continue;
-      uCalmRects.value[n++]!.set(r.left * dpr, (size.height - r.bottom) * dpr, r.width * dpr, r.height * dpr);
-    }
-    uCalmCount.value = n;
-    uCalmFeather.value = CALM.feather * dpr;
-  });
-  return null;
+/** Reads the calm boxes on screen into the uniforms. Call once per frame. */
+export function readCalmZones(dpr: number, width: number, height: number) {
+  const { uCalmRects, uCalmCount, uCalmFeather } = calmUniforms;
+  let n = 0;
+  for (const el of document.querySelectorAll(SELECTOR)) {
+    if (n >= CALM.max) break;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.bottom < 0 || r.top > height || r.right < 0 || r.left > width) continue;
+    uCalmRects.value[n++]!.set(r.left * dpr, (height - r.bottom) * dpr, r.width * dpr, r.height * dpr);
+  }
+  uCalmCount.value = n;
+  uCalmFeather.value = CALM.feather * dpr;
 }

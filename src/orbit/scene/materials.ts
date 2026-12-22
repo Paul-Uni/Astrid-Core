@@ -1,6 +1,7 @@
 import { CORE_PULSE, pulseFlareGLSL, type pulseUniforms } from "./corePulse";
 import { calmGLSL, calmUniforms } from "./calmZones";
 import { endUniforms } from "./endBlend";
+import { revealUniforms } from "./reveal";
 import { STREAM } from "./streamSpec";
 import { AdditiveBlending, Color, DoubleSide, ShaderMaterial, Vector2, Vector3, Vector4 } from "three";
 
@@ -300,6 +301,7 @@ export function createBeamMaterial(
     uniforms: {
       ...pulse,
       ...endUniforms,
+      ...revealUniforms,
       uDusk: { value: colors.dusk },
       uTime: { value: 0 },
       uCyan: { value: colors.cyan },
@@ -312,7 +314,7 @@ export function createBeamMaterial(
     },
     vertexShader: WORLD_VERTEX,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uWidthPx, uTopPx, uTopFade, uBottomPx, uPulse, uBoost, uEnd;
+      uniform float uTime, uWidthPx, uTopPx, uTopFade, uBottomPx, uPulse, uBoost, uEnd, uBeamRise;
       uniform vec3 uCyan, uIce, uLight, uDusk;
       varying vec2 vUv;
       varying float vWorldY;
@@ -391,6 +393,12 @@ export function createBeamMaterial(
         vec3 pulse = mix(uLight, mix(uIce, uDusk, uBoost), 0.45) * blob
           * smoothstep(uBottomPx - 10.0, uBottomPx + 30.0, py) * window;
 
+        // Intro: the beam is there up to its rising tip, which glows.
+        float below = uBeamRise - py;
+        c *= smoothstep(0.0, 90.0, below);
+        float tip = exp(-sq(below / 70.0)) * (exp(-sq(ax / 11.0)) + 0.25 * exp(-sq(ax / 40.0)));
+        c += mix(uIce, uLight, 0.5) * tip;
+
         gl_FragColor = vec4(c * fade + pulse, 1.0);
         #include <colorspace_fragment>
       }
@@ -399,58 +407,110 @@ export function createBeamMaterial(
 }
 
 /**
- * Rings: geometry from ringGeometry.ts, spun around the beam axis in the
- * vertex shader. Drawn in two passes so the beam sits between them:
- * back pass (dimmed) → beam → front pass (bright).
+ * Data disks: bands from diskGeometry.ts, drawn as strips whose data segments exist only in this
+ * shader. Each pass covers the half circle on its side of the beam (`uToCamera` = the camera's
+ * angle around it), so the beam sits between them: back pass (dimmed) → beam → front pass (bright).
+ *
+ * Cells are filtered by their size on screen (box filter over one pixel): crisp when large, and an
+ * even glow once they get smaller than a pixel, so thin bands never flicker while they turn.
  */
-export function createRingMaterial(pass: "back" | "front", solid: boolean) {
+export function createDiskMaterial(pass: "back" | "front", colors: { cyan: Color; shade: Color; ice: Color; magenta: Color }) {
   return new ShaderMaterial({
     transparent: true,
-    depthWrite: solid,
+    depthWrite: true, // lit cells hide the cubes behind them; dark gaps are discarded
+    side: DoubleSide,
     uniforms: {
+      ...revealUniforms,
       uTime: { value: 0 },
-      uCamPos: { value: new Vector3() },
-      uFront: { value: pass === "front" ? 1 : 0 },
+      uToCamera: { value: 0 },
+      uCyan: { value: colors.cyan },
+      uShade: { value: colors.shade },
+      uIce: { value: colors.ice },
+      uMagenta: { value: colors.magenta },
     },
     vertexShader: /* glsl */ `
-      attribute vec3 aColor;
-      attribute float aAlpha;
-      attribute float aSpin;
-      uniform float uTime;
-      varying vec3 vColor;
-      varying float vAlpha;
-      varying vec3 vWorld;
-      varying float vNy;
+      #include <common>
+      attribute vec3 aShape; // inner/outer radius, height, px
+      attribute vec4 aCells; // cells around, rows across, cells per sector, seed
+      attribute vec4 aLook;  // density, duty, glyph width, alpha
+      attribute vec2 aTurn;  // rad/s, tint
+      uniform float uTime, uToCamera, uDiskFront;
+      varying vec2 vCell;    // position in cells: around, across
+      varying float vFacing; // 1 toward the camera, -1 away
+      flat varying vec4 fCells;
+      flat varying vec4 fLook;
+      flat varying float fTint;
+      flat varying float fOn; // 0 off, 1 on (intro)
       void main() {
-        float a = aSpin * uTime;
-        float c = cos(a), s = sin(a);
-        vec3 p = position;
-        p.xz = vec2(c * p.x - s * p.z, s * p.x + c * p.z);
-        vNy = normal.y;
-        vColor = aColor;
-        vAlpha = aAlpha;
-        vec4 wp = modelMatrix * vec4(p, 1.0);
-        vWorld = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
+        float local = position.x * PI${pass === "back" ? " + PI" : ""};
+        float angle = uToCamera + local;
+        float r = mix(aShape.x, aShape.y, position.y) / 100.0;
+        // Whole turns dropped, so the cell position stays precise however long the page is open.
+        vCell = vec2((angle / PI2 - fract(aTurn.x * uTime / PI2)) * aCells.x, position.y * aCells.y);
+        vFacing = cos(local);
+        fCells = aCells;
+        fLook = aLook;
+        fTint = aTurn.y;
+        fOn = clamp((uDiskFront + aShape.z) / 260.0, 0.0, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(cos(angle) * r, aShape.z / 100.0, sin(angle) * r, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform vec3 uCamPos;
-      uniform float uFront;
-      varying vec3 vColor;
-      varying float vAlpha;
-      varying vec3 vWorld;
-      varying float vNy;
+      uniform vec3 uCyan, uShade, uIce, uMagenta;
+      varying vec2 vCell;
+      varying float vFacing;
+      flat varying vec4 fCells;
+      flat varying vec4 fLook;
+      flat varying float fTint;
+      flat varying float fOn;
+
+      float hash(vec2 p) {
+        vec3 q = fract(vec3(p.xyx) * 0.1031);
+        q += dot(q, q.yzx + 33.33);
+        return fract((q.x + q.y) * q.z);
+      }
+      // Share of a pixel (width w, centered on x) that lies inside a..b.
+      float cover(float x, float a, float b, float w) {
+        return clamp((min(x + w * 0.5, b) - max(x - w * 0.5, a)) / w, 0.0, 1.0);
+      }
+
       void main() {
-        float facing = dot(normalize(vWorld.xz + 1e-5), normalize(uCamPos.xz + 1e-5));
-        if ((facing >= 0.0) != (uFront > 0.5)) discard;
-        // Top faces lit, side faces in shade (cyan → cyan-shade).
-        float shade = vNy > 0.5 ? 1.0 : 0.55;
-        // Brightness fades continuously around the ring (back dim, front bright).
-        // The pass only decides draw order; a hard switch here reads as the
-        // ring entering a surface at its sides.
-        float dim = mix(0.38, 1.0, smoothstep(-0.7, 0.7, facing));
-        gl_FragColor = vec4(vColor * shade, vAlpha * dim);
+        vec2 w = max(fwidth(vCell), vec2(1e-4));
+        vec2 id = floor(vCell);
+        vec2 f = vCell - id;
+        id.x = mod(id.x, fCells.x);
+        id.y = min(id.y, fCells.y - 1.0);
+        float seed = fCells.w;
+
+        // Every sector gets its own fill: some nearly solid, some thin, some empty.
+        float sector = hash(vec2(floor(id.x / fCells.z) + seed, 71.0));
+        float density = fLook.x;
+        if (fCells.z > 1.5) density *= sector < 0.14 ? 0.0 : mix(0.75, 1.15, sector);
+        float lit = step(hash(vec2(id.x + seed * 3.0, id.y + 13.0)), density);
+        // Intro: a disk's cells switch on one by one, each with a short flash.
+        float since = fOn - hash(vec2(id.x + seed, id.y + 5.0)) * 0.8;
+        lit *= step(0.0, since) * step(0.001, fOn);
+        float flash = 1.0 - smoothstep(0.0, 0.2, since);
+        // Characters: every nth column stays dark.
+        float column = fLook.z > 0.5 ? step(0.5, mod(id.x, fLook.z)) : 1.0;
+
+        float gapX = (1.0 - fLook.y) * 0.5;
+        float gapY = fCells.y > 1.5 ? 0.12 : 0.0;
+        float cell = lit * column * cover(f.x, gapX, 1.0 - gapX, w.x) * cover(f.y, gapY, 1.0 - gapY, w.y);
+        // Cells smaller than a pixel: their average instead.
+        float average = min(density, 1.0) * fLook.y * (1.0 - 2.0 * gapY) * (fLook.z > 0.5 ? 1.0 - 1.0 / fLook.z : 1.0);
+        cell = mix(cell, average * fOn, smoothstep(0.7, 1.6, max(w.x, w.y)));
+
+        // Data varies in brightness, from shaded teal to full cyan. A few cells run hot and catch the bloom.
+        float heat = hash(vec2(id.x + seed, id.y + 47.0));
+        float hot = step(0.9, heat);
+        float ice = min(fTint, 1.0); // 1 = plates, plain ice
+        vec3 data = mix(mix(uShade, uCyan, smoothstep(0.0, 0.6, heat)), uIce * mix(1.35, 1.0, ice), max(max(ice, hot), flash));
+        vec3 color = fTint > 1.5 ? uMagenta * 1.35 : data; // tint 2 = magenta
+        // Brightness fades continuously around the disk (back dim, front bright), no switch at the sides.
+        float a = cell * fLook.w * mix(0.8, 1.0, heat) * mix(0.42, 1.0, smoothstep(-0.7, 0.6, vFacing));
+        if (a < 0.03) discard;
+        gl_FragColor = vec4(color, a);
         #include <colorspace_fragment>
       }
     `,
@@ -462,7 +522,7 @@ const FRAGMENT_VERTEX = /* glsl */ `
   attribute vec3 aOrigin; // radius, angle, y (world)
   attribute vec4 aSeed;   // rise px/s, tumble rad/s, phase 0..1, size px
   attribute float aOrbit; // orbit speed around the beam, rad/s
-  uniform float uTime;
+  uniform float uTime, uDiskFront;
   varying float vAlpha;
   varying float vNy;
   varying vec3 vCenter;
@@ -483,6 +543,7 @@ const FRAGMENT_VERTEX = /* glsl */ `
     vec3 p = rot * (position * aSeed.w / 100.0) + center;
     vNy = (rot * normal).y;
     vAlpha = smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.8, 1.0, life));
+    vAlpha *= smoothstep(0.0, 200.0, uDiskFront + center.y * 100.0); // intro
     vCenter = center;
     gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0);
   }
@@ -504,6 +565,7 @@ export function createFragmentMaterial(
     depthWrite: kind === "faces",
     uniforms: {
       ...calmUniforms,
+      ...revealUniforms,
       uCalm: { value: calm },
       uTime: { value: 0 },
       uCamPos: { value: new Vector3() },

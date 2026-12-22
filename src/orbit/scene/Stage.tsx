@@ -1,10 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { getIntro } from "@/orbit/intro/handover";
 import { usePrefersReducedMotion } from "@/orbit/hooks/usePrefersReducedMotion";
 import { readPalette } from "./palette";
-import { MOBILE_SCALE } from "./streamSpec";
+import { CAMERA_FOV } from "./framing";
+import { CUBE_COUNT } from "./fields";
+import { MOBILE_SCALE, STILL_TIME } from "./streamSpec";
 import { useIsMobile } from "./useIsMobile";
 import { Sky } from "./Sky";
 import { Silhouettes } from "./Silhouettes";
@@ -12,7 +15,7 @@ import { Dust } from "./Dust";
 import { LightSource } from "./LightSource";
 import { Beam } from "./Beam";
 import { CameraRig } from "./CameraRig";
-import { Rings } from "./Rings";
+import { DataDisks } from "./DataDisks";
 import { Fragments } from "./Fragments";
 import { EmitterFloor } from "./EmitterFloor";
 import { CoreLock } from "./CoreLock";
@@ -20,14 +23,22 @@ import { OrbitRing } from "./OrbitRing";
 import { CoreHeartbeat } from "./CoreHeartbeat";
 import { AdaptiveEffects } from "./Effects";
 import { Warmup } from "./Warmup";
-import { CalmZones } from "./calmZones";
+import { CalmZoneTracker } from "./CalmZoneTracker";
 
-/** Time used for the single still frame under reduced motion (particles spread out, not bunched at t = 0). */
-const STILL_TIME = 6;
-/** Long lens: keeps every ring at the same ellipse ratio from top to bottom, like the flat Figma drawing. */
-const CAMERA_FOV = 8;
-/** Fewer cubes on phones: smaller screen, weaker GPU. */
-const CUBE_COUNT = { desktop: 170, mobile: 90 } as const;
+/** The intro stops this long after the full scene is ready: past the fade (--dur-handover). */
+const HANDOVER_MS = 1000;
+
+/** Carries on with the intro's clock, so disks and cubes are exactly where the intro has them. */
+function IntroClock({ start }: { start: number }) {
+  const synced = useRef(false);
+  useFrame(({ clock }) => {
+    if (synced.current) return;
+    synced.current = true;
+    clock.elapsedTime = (performance.now() - start) / 1000;
+  }, -2);
+  return null;
+}
+
 /**
  * The WebGL data stream behind the page. Client only (loaded by StageLoader
  * with ssr: false), so the DOM content paints first and stays readable
@@ -43,12 +54,21 @@ export default function Stage() {
   const [ready, setReady] = useState(false);
   const onWarm = useCallback(() => setReady(true), []);
 
+  // The intro (src/orbit/intro) is still running underneath: fade in over it, then stop it.
+  const [intro] = useState(getIntro);
+  useEffect(() => {
+    if (!ready || !intro) return;
+    const id = window.setTimeout(() => intro.stop(), HANDOVER_MS);
+    return () => window.clearTimeout(id);
+  }, [ready, intro]);
+
   return (
     <div
       aria-hidden
       data-stage={ready ? "ready" : "loading"}
       className={
-        "pointer-events-none fixed inset-0 -z-10 transition-opacity duration-[var(--dur-ui)] ease-[var(--ease-out)] " +
+        "pointer-events-none fixed inset-0 -z-10 transition-opacity ease-[var(--ease-out)] " +
+        (intro ? "duration-[var(--dur-handover)] " : "duration-[var(--dur-ui)] ") +
         (ready ? "opacity-100" : "opacity-0")
       }
     >
@@ -60,8 +80,9 @@ export default function Stage() {
         gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }}
         fallback={null}
       >
+        {ready && intro && !still && <IntroClock start={intro.start} />}
         <CoreHeartbeat still={still} />
-        <CalmZones />
+        <CalmZoneTracker />
         <CameraRig scale={scale} still={still} />
         <Sky palette={palette} scale={scale} />
         <Silhouettes palette={palette} scale={scale} still={still} mobile={isMobile} />
@@ -70,7 +91,7 @@ export default function Stage() {
         <EmitterFloor palette={palette} />
         <OrbitRing palette={palette} still={still} mobile={isMobile} />
         <CoreLock palette={palette} still={still} stillTime={STILL_TIME} />
-        <Rings palette={palette} still={still} stillTime={STILL_TIME} />
+        <DataDisks palette={palette} still={still} stillTime={STILL_TIME} />
         <Fragments
           palette={palette}
           count={isMobile ? CUBE_COUNT.mobile : CUBE_COUNT.desktop}

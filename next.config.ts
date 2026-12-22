@@ -26,7 +26,11 @@ const nextConfig: NextConfig = {
   },
   // Security headers on every response (the CSP is added per request in src/proxy.ts).
   async headers() {
-    return [{ source: "/:path*", headers: STATIC_HEADERS }];
+    return [
+      { source: "/:path*", headers: STATIC_HEADERS },
+      // The file name carries a hash of its content (scripts/intro.mjs): keep it forever.
+      { source: "/intro/:file", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    ];
   },
 };
 

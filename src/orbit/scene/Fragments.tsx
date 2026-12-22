@@ -12,35 +12,8 @@ import {
 } from "three";
 import { createFragmentMaterial } from "./materials";
 import type { Palette } from "./palette";
-import { range, seededRandom } from "./random";
-import { RENDER_ORDER, STREAM, toWorldY } from "./streamSpec";
-
-type Cube = { origin: [number, number, number]; seed: [number, number, number, number]; orbit: number };
-/** Where cubes spawn, world units: radius from the axis and starting height. */
-export type CubeField = { rMin: number; rMax: number; yMin: number; yMax: number };
-
-/** Default field: around the beam, from the emitter up to the light. */
-const STREAM_FIELD: CubeField = { rMin: 0.7, rMax: 4.6, yMin: toWorldY(STREAM.emitter.cy), yMax: 0.5 };
-
-/**
- * Small cubes in front of and behind the stream (DESIGN.md "Fragments"):
- * drift up ~4–10 px/s and a little outward, tumble one turn per 20–40 s,
- * orbit the beam counter-clockwise (one turn per 60–120 s), fade near the
- * end of each life and respawn near the beam.
- */
-function makeCubes(count: number, field: CubeField): Cube[] {
-  const rng = seededRandom(4600);
-  return Array.from({ length: count }, () => ({
-    origin: [range(rng, field.rMin, field.rMax), range(rng, 0, Math.PI * 2), range(rng, field.yMin, field.yMax)],
-    seed: [
-      range(rng, 4, 10),
-      (Math.PI * 2) / range(rng, 20, 40),
-      rng(),
-      range(rng, 9, 17),
-    ],
-    orbit: (Math.PI * 2) / range(rng, 60, 120),
-  }));
-}
+import { type Cube, type CubeField, STREAM_FIELD, makeCubes } from "./fields";
+import { RENDER_ORDER } from "./streamSpec";
 
 /** Copies a base cube geometry once per cube, adding the per-cube animation attributes. */
 function mergeCubes(base: BufferGeometry, cubes: Cube[]) {

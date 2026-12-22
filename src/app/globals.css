@@ -48,6 +48,7 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --dur-hover: 160ms;
   --dur-ui: 240ms;
+  --dur-handover: 700ms; /* full 3D scene fading in over the intro */
   /* Color fade-in on the login arrow button: plain ease over this, so it reads as a fade. */
   --dur-fade: 200ms;
 
@@ -301,7 +302,8 @@ html[data-lean] *::after {
    first paint; never under reduced motion). Fill mode "backwards" so
    nothing lingers after the animation ends. */
 
-html[data-power] [data-panel]:not([data-power-on]) {
+html[data-power] [data-panel]:not([data-power-on], [data-power-style="boot"]),
+html[data-power]:not([data-boot]) [data-panel][data-power-style="boot"] {
   opacity: 0;
 }
 
@@ -315,7 +317,7 @@ html[data-power] [data-panel][data-power-on] > * {
   animation-delay: calc(var(--power-delay, 0ms) + 70ms);
 }
 
-html[data-power] [data-panel][data-power-on]::after {
+html[data-power] [data-panel]:is([data-power-on], [data-power-style="boot"])::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -376,21 +378,21 @@ html[data-power] [data-panel][data-power-on]::after {
 /* Station 00 panels ([data-power-style="boot"]) power on at page load,
    while the scene starts and fonts swap in, so they get their own boot:
    opacity and transform only (composited, smooth under load), a soft
-   scan band sweeping down once, no clip or text fringe. PanelPowerOn
-   starts it once the stage is ready. */
+   scan band sweeping down once, no clip or text fringe. The BOOT script in
+   layout.tsx starts it (html[data-boot]) once the fonts are in, before React. */
 
-html[data-power] [data-panel][data-power-style="boot"][data-power-on] {
+html[data-power][data-boot] [data-panel][data-power-style="boot"] {
   animation: crt-boot 320ms var(--ease-out) backwards;
   animation-delay: var(--power-delay, 0ms);
   clip-path: inset(0);
 }
 
-html[data-power] [data-panel][data-power-style="boot"][data-power-on] > * {
+html[data-power][data-boot] [data-panel][data-power-style="boot"] > * {
   animation: crt-boot-content 260ms var(--ease-out) backwards;
   animation-delay: calc(var(--power-delay, 0ms) + 90ms);
 }
 
-html[data-power] [data-panel][data-power-style="boot"][data-power-on]::after {
+html[data-power][data-boot] [data-panel][data-power-style="boot"]::after {
   inset: 0 0 auto 0;
   height: 40%;
   background: linear-gradient(
@@ -402,6 +404,17 @@ html[data-power] [data-panel][data-power-style="boot"][data-power-on]::after {
   );
   animation: crt-boot-scan 520ms var(--ease-out) backwards;
   animation-delay: calc(var(--power-delay, 0ms) + 40ms);
+}
+
+/* Boot panel that was off screen at load (phones: Core Telemetry): PanelPowerOn
+   holds it dark and lets the boot play when it scrolls into view. */
+html[data-power][data-boot] [data-panel][data-power-hold] {
+  opacity: 0;
+}
+html[data-power][data-boot] [data-panel][data-power-hold],
+html[data-power][data-boot] [data-panel][data-power-hold] > *,
+html[data-power][data-boot] [data-panel][data-power-hold]::after {
+  animation: none;
 }
 
 @keyframes crt-boot {
