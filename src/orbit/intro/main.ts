@@ -1,44 +1,51 @@
 /**
  * The intro: draws the front page's stream from the first moment, long before React and three have
- * loaded. The beam builds from the bottom of the screen up, then the data disks switch on from top
- * to bottom. After that it simply keeps running (moving, following the scroll) until the full scene
+ * loaded. The beam builds from the bottom of the screen up, then the rings switch on one after another
+ * from top to bottom. After that it simply keeps running (moving, following the scroll) until the full scene
  * is ready and fades in on top (handover.ts).
  *
- * Its own small WebGL 2 renderer, bundled by scripts/intro.mjs into one ~13 KB script. Shaders, disk
+ * Its own small WebGL 2 renderer, bundled by scripts/intro.mjs into one ~13 KB script. Shaders, ring
  * layout, cubes, dust and camera are the full scene's own files, so the two can't drift apart. Left
- * to the full scene: bloom, the floor with the lock, the contact ring and the core glow.
+ * to the full scene: bloom, the floor with the lock, and the core glow.
  *
  * Reduced motion: one still frame, no build-up.
  */
 import type { Color, InstancedBufferGeometry, ShaderMaterial, Vector2, Vector3 } from "three";
+import { GLITCH } from "../effects/glitch";
 import { readCalmZones } from "../scene/calmZones";
-import { buildDiskGeometry } from "../scene/diskGeometry";
 import { endUniforms } from "../scene/endBlend";
 import { BEAM_PLANE, CUBE_COUNT, STREAM_FIELD, beamMaterial, makeCubes, makeDust } from "../scene/fields";
-import { CAMERA_FOV, frameCamera } from "../scene/framing";
+import { CAMERA_FOV, FLOOR_Y, frameCamera, projector, skylineGround } from "../scene/framing";
 import {
-  createDiskMaterial,
   createDustMaterial,
   createFragmentMaterial,
+  createRingMaterial,
   createSilhouetteMaterial,
   createSkyMaterial,
 } from "../scene/materials";
 import { type Palette, readPalette } from "../scene/palette";
 import { ALL_ON, revealUniforms } from "../scene/reveal";
+import { RING_LEVELS, buildRingGeometry } from "../scene/ringGeometry";
 import { MOBILE_BREAKPOINT, MOBILE_SCALE, STILL_TIME, STREAM } from "../scene/streamSpec";
+import { type ScrollLayout, measureLayout, viewAt } from "../store/scrollView";
 import type { Intro } from "./handover";
 
 /** The text's own power-on (crt-boot, globals.css) gets this long before the first frame, ms. */
 const TEXT_FIRST = 350;
-/** The build-up, seconds: beam up, then disks down, slightly overlapping (DESIGN.md "Intro"). */
+/**
+ * The build-up, seconds: beam up, then one ring level after another from the top, `every` seconds
+ * apart (DESIGN.md "Intro").
+ */
 const BEAM = { from: 0, length: 0.8 };
-const DISKS = { from: 0.45, length: 1.45 };
+const RINGS = { from: 0.6, every: 0.05 };
 /**
  * Resolution steps, best first. Three slow frames in a row move one step down. Still slow at the last
  * one: the picture holds still after the build-up, so the page and the full scene load undisturbed.
  */
 const DPR_STEPS = [1.75, 1, 0.6] as const;
 const SLOW_FRAME = 40;
+/** The full scene waits at most this long for the first frame, ms (shaders compile slowly on some machines). */
+const PATIENCE = 4000;
 
 type Attribute = { data: Float32Array; size: number; instanced?: boolean };
 type Part = {
@@ -48,6 +55,10 @@ type Part = {
   mode?: "lines" | "points";
   index?: Uint16Array;
   instances?: number;
+  /** Skip faces that point away from the camera. */
+  cull?: boolean;
+  /** Only drawn while the stream builds up. */
+  glitch?: boolean;
 };
 type Uniform = { name: string; type: number; location: WebGLUniformLocation };
 type Drawable = Part & { program: WebGLProgram; vao: WebGLVertexArrayObject; uniforms: Uniform[] };
@@ -89,14 +100,20 @@ function cube(kind: "faces" | "edges") {
   return { position: new Float32Array(position), normal: new Float32Array(normal), count: position.length / 3 };
 }
 
+/** A geometry of the full scene as the intro's own attributes. */
+function instanced(g: InstancedBufferGeometry) {
+  const attributes: Record<string, Attribute> = {};
+  for (const [name, a] of Object.entries(g.attributes)) {
+    attributes[name] = { data: a.array as Float32Array, size: a.itemSize, instanced: "isInstancedBufferAttribute" in a };
+  }
+  const index = g.index?.array as Uint16Array | undefined;
+  return { attributes, index, count: index?.length ?? attributes.position!.data.length / 3, instances: g.instanceCount };
+}
+
 /** Everything the intro draws, back to front. */
 function buildParts(palette: Palette, mobile: boolean): Part[] {
   const dust = makeDust(mobile);
-  const disks = buildDiskGeometry() as InstancedBufferGeometry;
-  const diskAttributes: Record<string, Attribute> = {};
-  for (const [name, a] of Object.entries(disks.attributes)) {
-    diskAttributes[name] = { data: a.array as Float32Array, size: a.itemSize, instanced: "isInstancedBufferAttribute" in a };
-  }
+  const rings = buildRingGeometry();
   const cubes = makeCubes(mobile ? CUBE_COUNT.mobile : CUBE_COUNT.desktop, STREAM_FIELD);
   const cubeAttributes = {
     aOrigin: { data: new Float32Array(cubes.flatMap((c) => c.origin)), size: 3, instanced: true },
@@ -105,18 +122,22 @@ function buildParts(palette: Palette, mobile: boolean): Part[] {
   };
   const faces = cube("faces");
   const edges = cube("edges");
-  const diskColors = { cyan: palette["vex-cyan"], shade: palette["cyan-shade"], ice: palette.ice, magenta: palette["magenta-core"] };
+  const ringColors = { cyan: palette["vex-cyan"], ice: palette.ice, magenta: palette["magenta-core"] };
+  const ringCopies = [
+    { side: "red", light: palette["split-red"] },
+    { side: "blue", light: palette["split-blue"] },
+  ] as const;
+  const [ringBlocks, ringLines] = [instanced(rings.blocks), instanced(rings.lines)];
   const cubeColors = { top: palette["indigo-raised"], side: palette.indigo, edge: palette["vex-cyan"] };
 
-  /** Disks and cubes on one side of the beam. */
+  /** Rings and cubes on one side of the beam. */
   const half = (side: "back" | "front"): Part[] => [
-    {
-      material: createDiskMaterial(side, diskColors),
-      attributes: diskAttributes,
-      index: disks.index!.array as Uint16Array,
-      count: disks.index!.array.length,
-      instances: disks.instanceCount,
-    },
+    { material: createRingMaterial(side, true, ringColors), ...ringBlocks, cull: true },
+    { material: createRingMaterial(side, false, ringColors), ...ringLines, mode: "lines" },
+    ...ringCopies.flatMap((copy): Part[] => [
+      { material: createRingMaterial(side, true, ringColors, copy), ...ringBlocks, cull: true, glitch: true },
+      { material: createRingMaterial(side, false, ringColors, copy), ...ringLines, mode: "lines", glitch: true },
+    ]),
     {
       material: createFragmentMaterial(side, "faces", cubeColors),
       attributes: { position: { data: faces.position, size: 3 }, normal: { data: faces.normal, size: 3 }, ...cubeAttributes },
@@ -183,16 +204,22 @@ void main() {
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-function start(canvas: HTMLCanvasElement, notBefore: number) {
+function start(canvas: HTMLCanvasElement, notBefore: number, intro: Intro) {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
-  if (!gl) return;
+  if (!gl) return cancel();
+  intro.end = performance.now() + PATIENCE;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const mobile = window.innerWidth < MOBILE_BREAKPOINT;
   const scale = mobile ? MOBILE_SCALE : 1;
   const parallel = gl.getExtension("KHR_parallel_shader_compile");
 
+  // Parts with the same shaders (rings, cubes) share one program: less to compile.
+  const compiled = new Map<string, WebGLProgram>();
   const compile = (vertex: string, fragment: string) => {
+    const known = compiled.get(vertex + fragment);
+    if (known) return known;
     const program = gl.createProgram()!;
+    compiled.set(vertex + fragment, program);
     for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource(vertex)], [gl.FRAGMENT_SHADER, fragmentSource(fragment)]] as const) {
       const shader = gl.createShader(type)!;
       gl.shaderSource(shader, source);
@@ -259,32 +286,37 @@ function start(canvas: HTMLCanvasElement, notBefore: number) {
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
   };
 
+  let layout: ScrollLayout = { landings: [], streamScale: 1 };
+  const measure = () => {
+    layout = measureLayout();
+    redraw();
+  };
+  // Also calls once right away.
+  const observer = new ResizeObserver(measure);
+
   let drawables: Drawable[] = [];
   let screen: Drawable;
   let raf = 0;
   let timer = 0;
 
-  const intro: Intro = {
-    start: 0,
-    end: 0,
-    view: { theta: 0, progress: 0, streamScale: 1 },
-    stop() {
-      cancelAnimationFrame(raf);
-      clearTimeout(timer);
-      window.removeEventListener("resize", onResize);
-      window.removeEventListener("scroll", redraw);
-      canvas.style.display = "none";
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
-      delete window.astridIntro;
-    },
+  intro.stop = () => {
+    cancelAnimationFrame(raf);
+    clearTimeout(timer);
+    window.removeEventListener("resize", onResize);
+    window.removeEventListener("scroll", redraw);
+    observer.disconnect();
+    canvas.style.display = "none";
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    cancel();
   };
 
   /** Values that change per frame, by uniform name. Everything else comes from the material. */
   const frameValues = (time: number) => {
-    const { view } = intro;
-    const theta = still ? 0 : view.theta;
-    const progress = still ? 0 : view.progress;
-    const cam = frameCamera(still ? 0 : window.scrollY * view.streamScale, theta, size.height, scale);
+    // Reduced motion: the still of station 00, wherever the page is scrolled to.
+    const { theta, progress } = viewAt(layout.landings, still ? 0 : window.scrollY);
+    const cam = frameCamera(still ? 0 : window.scrollY * layout.streamScale, theta, size.height, scale);
+    const { rim, sink } = skylineGround(cam, size.width, size.height, progress);
+    const well = projector(cam, size.width, size.height)(0, FLOOR_Y, 0);
     endUniforms.uEnd.value = cam.end;
     readCalmZones(size.dpr, size.width, size.height);
 
@@ -305,7 +337,6 @@ function start(canvas: HTMLCanvasElement, notBefore: number) {
       // Only the beam uses it: turned to face the camera, like Billboard.
       modelMatrix: [ct, 0, -st, 0, 0, 1, 0, 0, st, 0, ct, 0, 0, 0, 0, 1],
       uTime: time,
-      uToCamera: Math.atan2(z, x),
       uCamPos: [x, y, z],
       uResolution: [size.width, size.height],
       uDpr: size.dpr,
@@ -315,6 +346,9 @@ function start(canvas: HTMLCanvasElement, notBefore: number) {
       uTheta: theta,
       uProgress: progress,
       uRoof: STREAM.silhouettes.roof.depth * sp,
+      uRim: still ? [0, 1e5, 1, 0] : [...rim],
+      uSink: sink,
+      uWell: [well.x / size.width, 1 - well.y / size.height],
     } as Record<string, number | number[]>;
   };
 
@@ -349,10 +383,12 @@ function start(canvas: HTMLCanvasElement, notBefore: number) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.depthFunc(gl.LEQUAL);
     for (const d of drawables) {
+      if (d.glitch && revealUniforms.uRingLevel.value === ALL_ON) continue;
       const { transparent, blending, depthTest = true, depthWrite = true } = d.material;
       gl[depthTest ? "enable" : "disable"](gl.DEPTH_TEST);
       gl.depthMask(depthWrite);
       gl[transparent ? "enable" : "disable"](gl.BLEND);
+      gl[d.cull ? "enable" : "disable"](gl.CULL_FACE);
       // Additive (2) adds light, everything else covers.
       gl.blendFuncSeparate(gl.SRC_ALPHA, blending === 2 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       draw(d, values);
@@ -360,19 +396,46 @@ function start(canvas: HTMLCanvasElement, notBefore: number) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
     draw(screen, values);
   };
 
-  /** Moves the build-up along: the beam's tip up the screen, then the disks' front down. */
+  /** The screen in stream px: height (plus the camera's slant), depth of its top edge, first ring level on it. */
+  const onScreen = () => {
+    const height = (size.height / scale) * 1.1;
+    const top = window.scrollY * layout.streamScale;
+    // A ring reaches a little below its own depth, so one just above the edge still shows.
+    const first = RING_LEVELS.findIndex((y) => y > top - 80);
+    return { height, top, first: first < 0 ? RING_LEVELS.length : first };
+  };
+  /** How long the whole build-up takes from here, seconds. */
+  const buildUp = () => {
+    const { height, top, first } = onScreen();
+    const count = RING_LEVELS.filter((y, i) => i >= first && y < top + height).length;
+    return Math.max(BEAM.from + BEAM.length, RINGS.from + (count - 1) * RINGS.every + GLITCH.seconds);
+  };
+
+  let reached = 0;
+  /** Moves the build-up along: the beam's tip up the screen, then ring after ring down. */
   const build = (time: number) => {
-    const height = (size.height / scale) * 1.1; // screen height in stream px, plus the camera's slant
-    const top = window.scrollY * intro.view.streamScale;
+    const reveal = revealUniforms;
+    if (time * 1000 >= intro.end - intro.start) {
+      reveal.uBeamRise.value = reveal.uRingFront.value = reveal.uRingLevel.value = ALL_ON;
+      return;
+    }
+    const { height, top, first } = onScreen();
     const beam = clamp01((time - BEAM.from) / BEAM.length);
-    const disks = clamp01((time - DISKS.from) / DISKS.length);
     const rise = 1 - (1 - beam) ** 2.5;
-    revealUniforms.uBeamRise.value = beam === 1 ? ALL_ON : -top - height + rise * (height + 200);
-    // A disk takes 260px of front to switch on fully (createDiskMaterial).
-    revealUniforms.uDiskFront.value = disks === 1 ? ALL_ON : top + (1 - (1 - disks) ** 1.4) * (height + 260);
+    reveal.uBeamRise.value = beam === 1 ? ALL_ON : -top - height + rise * (height + 200);
+    // Counted from the first level on screen. Never backwards: scrolling up doesn't switch rings off.
+    reached = Math.max(reached, first + Math.max(0, time - RINGS.from) / RINGS.every);
+    reveal.uRingLevel.value = reached;
+    reveal.uRingEvery.value = RINGS.every;
+    // Cubes come in with the rings around them.
+    const at = Math.min(Math.floor(reached), RING_LEVELS.length - 1);
+    const [from, to] = [RING_LEVELS[at]!, RING_LEVELS[at + 1] ?? RING_LEVELS[at]!];
+    const depth = from + (to - from) * (reached - at);
+    reveal.uRingFront.value = top + (depth - top) * clamp01(time / RINGS.from);
   };
 
   let last = 0;
@@ -403,18 +466,21 @@ function start(canvas: HTMLCanvasElement, notBefore: number) {
   };
   function onResize() {
     resize();
-    redraw();
+    measure();
   }
 
   const begin = () => {
+    // Took too long: the full scene is already on its way.
+    if (document.querySelector("[data-stage]")) return intro.stop();
     drawables = parts.map((p, i) => finish(p, programs[i]!));
     screen = finish({ ...quad(-1, -1, 1, 1), material: {} as ShaderMaterial }, screenProgram);
     resize();
+    layout = measureLayout();
+    observer.observe(document.body);
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", redraw, { passive: true });
     intro.start = performance.now();
-    intro.end = intro.start + (still ? 0 : Math.max(BEAM.from + BEAM.length, DISKS.from + DISKS.length) * 1000);
-    window.astridIntro = intro;
+    intro.end = intro.start + (still ? 0 : buildUp() * 1000);
     if (still) render(STILL_TIME);
     else loop(intro.start);
     canvas.style.visibility = "visible";
@@ -427,17 +493,31 @@ function start(canvas: HTMLCanvasElement, notBefore: number) {
   wait();
 }
 
+/** No intro (any more): the full scene doesn't have to wait. */
+function cancel() {
+  delete window.astridIntro;
+  document.querySelector("canvas[data-intro]")?.setAttribute("data-intro", "off");
+}
+
+const intro: Intro = {
+  start: 0,
+  end: performance.now() + PATIENCE,
+  stop: cancel,
+};
+
 /** The script loads in parallel with the page: wait for the canvas and the stylesheet (color tokens). */
 function boot() {
   const canvas = document.querySelector<HTMLCanvasElement>("canvas[data-intro]");
   const styled = getComputedStyle(document.documentElement).getPropertyValue("--color-void");
   // The full scene got here first (script came very late, or from cache after a client navigation).
-  if (document.querySelector("[data-stage]")) return;
+  if (document.querySelector("[data-stage]")) return cancel();
   // The text comes first, always: wait until it has been switched on (BOOT script in layout.tsx) and
   // painted. The shaders compile meanwhile, the first frame waits until the text's animation is done.
   // Not armed under reduced motion: the text is simply there.
   const { power, boot: booted } = document.documentElement.dataset;
-  if (canvas && styled && (booted || !power)) requestAnimationFrame(() => setTimeout(() => start(canvas, booted ? Number(booted) + TEXT_FIRST : 0)));
+  if (canvas && styled && (booted || !power)) requestAnimationFrame(() => setTimeout(() => start(canvas, booted ? Number(booted) + TEXT_FIRST : 0, intro)));
   else if (canvas || document.readyState !== "complete") requestAnimationFrame(boot);
+  else cancel();
 }
+window.astridIntro = intro;
 boot();

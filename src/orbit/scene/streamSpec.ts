@@ -29,39 +29,14 @@ export const STREAM = {
    * so rings open from ≈0.15 at the top of the screen to ≈0.29 at the bottom.
    */
   ringAspect: 0.22,
+  /** The rings' glitch while the page loads moves this many times the panels' px (glitch.ts): rings are far bigger than letters. */
+  ringGlitch: 3,
   /**
    * Top of the beam: no visible source. The beam starts `y` px above the
    * page (off screen) and fades in over `fade` px, so at the top of the
    * page it comes down out of the dark under the nav, as if endless.
    */
   beamTop: { y: -400, fade: 520 },
-  /**
-   * Data disks around the stream (diskGeometry.ts): clusters of 2–3 tightly
-   * stacked levels, then a gap (DESIGN.md "Data disks"). Each entry is
-   * [top y, bottom y, levels]. The top of the beam stays open (beamTop).
-   * Below `smallBelow` only small disks: nothing wide hangs over the lock.
-   */
-  disks: {
-    smallBelow: 4200,
-    clusters: [
-      [318, 470, 3],
-      [657, 797, 3],
-      [934, 1076, 3],
-      [1230, 1339, 2],
-      [1496, 1568, 2],
-      [1728, 1856, 3],
-      [2021, 2113, 2],
-      [2241, 2289, 2],
-      [2480, 2565, 2],
-      [2791, 2842, 2],
-      [2994, 3116, 3],
-      [3266, 3412, 3],
-      [3499, 3621, 3],
-      [3751, 3861, 2],
-      [3965, 4109, 3],
-      [4246, 4291, 2],
-    ],
-  },
   /**
    * End of the descent (station 05): calm and dark, the core the only
    * bright thing. Eases in between orbit `from` and `to` deg (endBlend.ts).
@@ -94,27 +69,27 @@ export const STREAM = {
     floor: { radius: 1150, gridCell: 40 },
     /** depth * r0^2 / (r^2 + r0^2): flat sheet, then a sharp drop near r0 = 40px. */
     well: { depth: 900, radius: 40, drop: 70 },
+    /** Wave of data cells per core beat: runs `from`..`to` px from the axis, `tail` px long. */
+    wave: { from: 146, to: 560, tail: 130 },
     /**
-     * Orbit ring (Figma 49:5916): a dashed dusk-pink circle on the sheet
-     * around the well, `r` px, dashes `dash`/`gap` px. The three social
-     * nodes (DOM) ride on it at `nodes` angles (deg, 0 = screen right,
+     * Orbit of the three social nodes (DOM, SocialOrbit): an invisible
+     * circle on the sheet around the well, `r` px. They ride on it at
+     * `nodes` angles (deg, 0 = screen right,
      * 90 = straight back, seen from the station 05 camera). Phones use
-     * `mobile` (Figma m05): a ring 150px wide on screen at MOBILE_SCALE,
+     * `mobile` (Figma m05): a circle 150px wide on screen at MOBILE_SCALE,
      * Discord left, GitHub right, LinkedIn in front under the lock.
      */
     orbit: {
       r: 330,
-      dash: 9,
-      gap: 7,
-      opacity: 0.75,
       nodes: { discord: 158, github: 52, linkedin: -14 },
       mobile: { r: 273, nodes: { discord: 180, github: 0, linkedin: -90 } },
     },
     /**
      * Core lock, a flat padlock shape (Figma px) lying over the well's
      * mouth like a lid, hovering `hover` px above the sheet and bobbing
-     * ±`bob` px over `bobPeriod` s (still under reduced motion). Its soft
-     * shadow ring (`shadow`: radius, width, px) glows on the sheet below.
+     * ±`bob` px over `bobPeriod` s (still under reduced motion). Its ring
+     * lies on the sheet below, a data disk of its own (`ring`: its bands, see
+     * createLockRingMaterial).
      * Body: rounded rectangle. Shackle: an arch `bar` px wide standing
      * `leg` px on the body's top edge. The keyhole's round part sits on
      * the beam axis.
@@ -123,7 +98,11 @@ export const STREAM = {
       hover: 35,
       bob: 4,
       bobPeriod: 4,
-      shadow: { r: 120, width: 26 },
+      ring: [
+        { r0: 106, r1: 109, cells: 120, rows: 1, density: 0.8, sector: 10, turn: -0.12, alpha: 0.6 },
+        { r0: 115, r1: 133, cells: 90, rows: 2, density: 0.94, sector: 9, turn: 0.08, alpha: 1 },
+        { r0: 140, r1: 143, cells: 160, rows: 1, density: 0.75, sector: 16, turn: -0.05, alpha: 0.6 },
+      ],
       body: { w: 160, h: 130, radius: 22 },
       shackle: { radius: 50, bar: 20, leg: 24 },
       keyhole: { radius: 17, slot: 40, slotTop: 11, slotBottom: 20 },
@@ -222,3 +201,27 @@ export const RENDER_ORDER = { back: 1, beam: 2, front: 3 } as const;
  * toward the camera. Vertical distances on screen shrink by cos(pitch).
  */
 export const CAMERA_PITCH = Math.asin(STREAM.ringAspect);
+
+/**
+ * Ring clusters: [top y, bottom y, ring diameters seen in that cluster].
+ * Clusters of 2–3 tightly stacked levels, then a gap (DESIGN.md "Spacing").
+ */
+export const RING_CLUSTERS: ReadonlyArray<readonly [number, number, readonly number[]]> = [
+  // Figma's first cluster (y 37–148) is left out: the top of the beam stays open (see beamTop).
+  [318, 470, [142, 178, 211, 330, 364, 396, 419, 848]],
+  [657, 797, [132, 172, 292, 330, 362, 393, 715]],
+  [934, 1076, [184, 217, 301, 359, 548, 606]],
+  [1230, 1339, [151, 182, 214, 276, 334, 369, 722]],
+  [1496, 1568, [132, 153, 185]],
+  [1728, 1856, [137, 179, 301, 354, 392, 879]],
+  [2021, 2113, [186, 279, 334, 364, 410, 435]],
+  [2241, 2289, [150, 167]],
+  [2480, 2565, [135, 167, 188, 220, 288, 343]],
+  [2791, 2842, [135, 161, 193]],
+  [2994, 3116, [144, 189, 222, 305, 714]],
+  [3266, 3412, [144, 188, 217, 284, 338, 354, 728, 889]],
+  [3499, 3621, [140, 172, 286, 340, 379, 599]],
+  [3751, 3861, [138, 151, 170, 792]],
+  [3965, 4109, [144, 176, 282, 344, 367, 796, 931]],
+  [4246, 4291, [162, 179]],
+];

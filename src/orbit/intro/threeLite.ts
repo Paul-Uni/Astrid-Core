@@ -1,7 +1,7 @@
 /**
  * Stand-in for the `three` package inside the intro script (scripts/intro.mjs swaps it in).
  *
- * The intro draws with the same shaders and disk layout as the full scene, and those files import a
+ * The intro draws with the same shaders and ring layout as the full scene, and those files import a
  * few small classes from three. three itself is far too big to have on the first paint, so these
  * versions only hold the values; intro/main.ts hands them to WebGL.
  */
@@ -12,8 +12,13 @@ export class Color {
   r = 0;
   g = 0;
   b = 0;
-  /** Hex only (#rgb or #rrggbb), which is what the color tokens are. */
+  /** The color tokens are hex (#rgb or #rrggbb), but the CSS build shortens some to names (#ff0000 → red): a canvas turns those back. */
   setStyle(style: string) {
+    if (style[0] !== "#") {
+      const canvas = document.createElement("canvas").getContext("2d")!;
+      canvas.fillStyle = style;
+      style = canvas.fillStyle;
+    }
     const hex = style.slice(1);
     const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
     const n = parseInt(full, 16);

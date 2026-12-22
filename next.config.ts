@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { STATIC_HEADERS } from "./src/core/server/securityHeaders";
 
 const nextConfig: NextConfig = {
@@ -34,4 +35,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default async function config(phase: string): Promise<NextConfig> {
+  // Dev only: the front page intro has its own bundle, rebuild it whenever its sources change.
+  // @ts-expect-error plain JavaScript, no types
+  if (phase === PHASE_DEVELOPMENT_SERVER) (await import("./scripts/intro.mjs")).watch();
+  return nextConfig;
+}

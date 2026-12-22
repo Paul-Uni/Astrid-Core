@@ -15,11 +15,11 @@ import { Dust } from "./Dust";
 import { LightSource } from "./LightSource";
 import { Beam } from "./Beam";
 import { CameraRig } from "./CameraRig";
-import { DataDisks } from "./DataDisks";
+import { Rings } from "./Rings";
 import { Fragments } from "./Fragments";
 import { EmitterFloor } from "./EmitterFloor";
 import { CoreLock } from "./CoreLock";
-import { OrbitRing } from "./OrbitRing";
+import { SocialOrbit } from "./SocialOrbit";
 import { CoreHeartbeat } from "./CoreHeartbeat";
 import { AdaptiveEffects } from "./Effects";
 import { Warmup } from "./Warmup";
@@ -28,7 +28,7 @@ import { CalmZoneTracker } from "./CalmZoneTracker";
 /** The intro stops this long after the full scene is ready: past the fade (--dur-handover). */
 const HANDOVER_MS = 1000;
 
-/** Carries on with the intro's clock, so disks and cubes are exactly where the intro has them. */
+/** Carries on with the intro's clock, so rings and cubes are exactly where the intro has them. */
 function IntroClock({ start }: { start: number }) {
   const synced = useRef(false);
   useFrame(({ clock }) => {
@@ -55,7 +55,10 @@ export default function Stage() {
   const onWarm = useCallback(() => setReady(true), []);
 
   // The intro (src/orbit/intro) is still running underneath: fade in over it, then stop it.
-  const [intro] = useState(getIntro);
+  const [intro] = useState(() => {
+    const running = getIntro();
+    return running?.start ? running : undefined;
+  });
   useEffect(() => {
     if (!ready || !intro) return;
     const id = window.setTimeout(() => intro.stop(), HANDOVER_MS);
@@ -89,9 +92,9 @@ export default function Stage() {
         <Dust palette={palette} scale={scale} still={still} mobile={isMobile} />
         <LightSource palette={palette} />
         <EmitterFloor palette={palette} />
-        <OrbitRing palette={palette} still={still} mobile={isMobile} />
+        <SocialOrbit still={still} mobile={isMobile} />
         <CoreLock palette={palette} still={still} stillTime={STILL_TIME} />
-        <DataDisks palette={palette} still={still} stillTime={STILL_TIME} />
+        <Rings palette={palette} still={still} stillTime={STILL_TIME} />
         <Fragments
           palette={palette}
           count={isMobile ? CUBE_COUNT.mobile : CUBE_COUNT.desktop}

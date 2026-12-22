@@ -3,10 +3,18 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { getIntro } from "@/orbit/intro/handover";
-import { useScrollStore } from "@/orbit/store/useScrollStore";
 
 /** Panels boot first (up to ~0.6s of power-on); the stage mounts this long after the boot started, so its first frame can't hold them back. */
 const MOUNT_DELAY = 700;
+/** The intro's script normally runs before React. If it isn't there by now (ms since the page load), don't wait for it. */
+const INTRO_LATEST = 1500;
+
+/** When the intro's build-up is over, performance.now(). Moves while the intro is still preparing. */
+function introEnd() {
+  const intro = getIntro();
+  if (intro) return intro.end;
+  return document.querySelector("canvas[data-intro]:not([data-intro=off])") && performance.now() < INTRO_LATEST ? INTRO_LATEST : 0;
+}
 
 /**
  * Mounts a stage once the page content has painted and powered on. The chunk is
@@ -23,9 +31,18 @@ function useAfterBoot(preload: () => Promise<unknown>) {
     let id = window.setTimeout(() => {
       const { powerReady, boot } = document.documentElement.dataset;
       const panels = powerReady ? Number(boot) + MOUNT_DELAY : 0;
-      // Never in the middle of the intro's build-up: setting up WebGL would make it stutter.
-      const intro = getIntro()?.end ?? 0;
-      id = window.setTimeout(() => setGo(true), Math.max(0, Math.max(panels, intro) - performance.now()));
+      let hidden = false;
+      // Never before or during the intro's build-up: the full scene would cover it, and setting up WebGL
+      // would make it stutter. Asked again and again, because on a fast machine React is here first.
+      const check = () => {
+        const left = Math.max(panels, introEnd()) - performance.now();
+        // Opened in a background tab: the intro only starts once the tab is looked at.
+        const wait = document.hidden || hidden ? 200 : Math.min(left, 50);
+        hidden = document.hidden;
+        if (wait <= 0) setGo(true);
+        else id = window.setTimeout(check, wait);
+      };
+      check();
     }, 0);
     return () => window.clearTimeout(id);
   }, [preload]);
@@ -38,15 +55,6 @@ const Stage = dynamic(loadStage, { ssr: false });
 
 export function StageLoader() {
   const go = useAfterBoot(loadStage);
-  // The intro runs outside React: tell it where the page is scrolled to.
-  useEffect(() => {
-    const push = () => {
-      const { thetaExact, progress, streamScale } = useScrollStore.getState();
-      Object.assign(getIntro()?.view ?? {}, { theta: thetaExact, progress, streamScale });
-    };
-    push();
-    return useScrollStore.subscribe(push);
-  }, []);
   return go ? <Stage /> : null;
 }
 

@@ -7,7 +7,7 @@ import { STATIONS } from "@/orbit/tokens/stations";
 
 /**
  * Station 05 — Contact. Translated from Figma node 49:5916.
- * Contact panel left; three Social Nodes on the orbit ring around the Core
+ * Contact panel left; three Social Nodes on an orbit around the Core
  * Gate, which sits at the emitter's gravity well; footer bottom-right.
  */
 export function Station05Contact() {
@@ -66,7 +66,7 @@ export function Station05Contact() {
 
         </GlassPanel>
 
-        {/* Social nodes ride on the WebGL orbit ring (scene/OrbitRing moves them each
+        {/* Social nodes ride on an orbit in the 3D scene (scene/SocialOrbit moves them each
             frame). These Figma positions are the fallback without WebGL. */}
         <div data-orbit-node="discord" className="absolute left-0 top-0" style={{ transform: "translate(22.75rem, 35.5625rem)" }}>
           <SocialNode platform="discord" label="Discord·copy" copyValue="paul_lauer" />

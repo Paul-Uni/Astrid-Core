@@ -1,8 +1,9 @@
-import { CORE_PULSE, pulseFlareGLSL, type pulseUniforms } from "./corePulse";
+import { CORE_PULSE, LOCK_PHASE, pulseFlareGLSL, type pulseUniforms } from "./corePulse";
 import { calmGLSL, calmUniforms } from "./calmZones";
 import { endUniforms } from "./endBlend";
 import { revealUniforms } from "./reveal";
-import { STREAM } from "./streamSpec";
+import { PX_PER_UNIT, STREAM } from "./streamSpec";
+import { GLITCH, SPLITS } from "../effects/glitch";
 import { AdditiveBlending, Color, DoubleSide, ShaderMaterial, Vector2, Vector3, Vector4 } from "three";
 
 /**
@@ -26,6 +27,13 @@ const additive = {
   transparent: true,
   depthWrite: false,
   blending: AdditiveBlending,
+} as const;
+
+/** Like additive where alpha is 0; alpha says how much a solid part covers what is behind it, so cyan stays cyan on pink. */
+const overlay = {
+  transparent: true,
+  depthWrite: false,
+  premultipliedAlpha: true,
 } as const;
 
 /**
@@ -381,11 +389,11 @@ export function createBeamMaterial(
         fade *= mix(1.0, throat, uEnd);
 
         // Core pulse, a "gulp": a bulge wider than the beam leaves the core,
-        // rises ~1700px (out of the deep throat) while slowing down, and shrinks into the core line
+        // rises (out of the deep throat, through the lock) while slowing down, and shrinks into the core line
         // instead of fading out.
         float s = clamp(uPulse / ${CORE_PULSE.riseShare.toFixed(2)}, 0.0, 1.0);
         float k = 1.0 - s;                             // size left
-        float yP = uBottomPx - 40.0 + 1700.0 * (1.0 - k * k);
+        float yP = uBottomPx - ${CORE_PULSE.start.toFixed(1)} + ${CORE_PULSE.rise.toFixed(1)} * (1.0 - k * k);
         float hw = 2.0 + 40.0 * k;                     // half width, px
         float hh = 20.0 + 60.0 * k;                    // half height, px
         float op = smoothstep(0.0, 0.05, s) * step(uPulse, ${CORE_PULSE.riseShare.toFixed(2)});
@@ -406,64 +414,8 @@ export function createBeamMaterial(
   });
 }
 
-/**
- * Data disks: bands from diskGeometry.ts, drawn as strips whose data segments exist only in this
- * shader. Each pass covers the half circle on its side of the beam (`uToCamera` = the camera's
- * angle around it), so the beam sits between them: back pass (dimmed) → beam → front pass (bright).
- *
- * Cells are filtered by their size on screen (box filter over one pixel): crisp when large, and an
- * even glow once they get smaller than a pixel, so thin bands never flicker while they turn.
- */
-export function createDiskMaterial(pass: "back" | "front", colors: { cyan: Color; shade: Color; ice: Color; magenta: Color }) {
-  return new ShaderMaterial({
-    transparent: true,
-    depthWrite: true, // lit cells hide the cubes behind them; dark gaps are discarded
-    side: DoubleSide,
-    uniforms: {
-      ...revealUniforms,
-      uTime: { value: 0 },
-      uToCamera: { value: 0 },
-      uCyan: { value: colors.cyan },
-      uShade: { value: colors.shade },
-      uIce: { value: colors.ice },
-      uMagenta: { value: colors.magenta },
-    },
-    vertexShader: /* glsl */ `
-      #include <common>
-      attribute vec3 aShape; // inner/outer radius, height, px
-      attribute vec4 aCells; // cells around, rows across, cells per sector, seed
-      attribute vec4 aLook;  // density, duty, glyph width, alpha
-      attribute vec2 aTurn;  // rad/s, tint
-      uniform float uTime, uToCamera, uDiskFront;
-      varying vec2 vCell;    // position in cells: around, across
-      varying float vFacing; // 1 toward the camera, -1 away
-      flat varying vec4 fCells;
-      flat varying vec4 fLook;
-      flat varying float fTint;
-      flat varying float fOn; // 0 off, 1 on (intro)
-      void main() {
-        float local = position.x * PI${pass === "back" ? " + PI" : ""};
-        float angle = uToCamera + local;
-        float r = mix(aShape.x, aShape.y, position.y) / 100.0;
-        // Whole turns dropped, so the cell position stays precise however long the page is open.
-        vCell = vec2((angle / PI2 - fract(aTurn.x * uTime / PI2)) * aCells.x, position.y * aCells.y);
-        vFacing = cos(local);
-        fCells = aCells;
-        fLook = aLook;
-        fTint = aTurn.y;
-        fOn = clamp((uDiskFront + aShape.z) / 260.0, 0.0, 1.0);
-        gl_Position = projectionMatrix * viewMatrix * vec4(cos(angle) * r, aShape.z / 100.0, sin(angle) * r, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uCyan, uShade, uIce, uMagenta;
-      varying vec2 vCell;
-      varying float vFacing;
-      flat varying vec4 fCells;
-      flat varying vec4 fLook;
-      flat varying float fTint;
-      flat varying float fOn;
-
+/** Data cells (lock ring, floor wave): a hash per cell, and crisp edges filtered over one pixel. */
+const cellGLSL = /* glsl */ `
       float hash(vec2 p) {
         vec3 q = fract(vec3(p.xyx) * 0.1031);
         q += dot(q, q.yzx + 33.33);
@@ -473,44 +425,102 @@ export function createDiskMaterial(pass: "back" | "front", colors: { cyan: Color
       float cover(float x, float a, float b, float w) {
         return clamp((min(x + w * 0.5, b) - max(x - w * 0.5, a)) / w, 0.0, 1.0);
       }
+`;
 
+/**
+ * The rings' glitch as they switch on (glitch.ts, the panels' effect): how far red is off to the right and blue to
+ * the left, px, `age` seconds after the switch. Unlike the panels nothing jumps sideways: the ring stays put, red
+ * and blue keep their sides, and only the gap between them closes step by step.
+ */
+const ringGlitchGLSL = /* glsl */ `
+      float glitch(float age) {
+        float t = age / ${GLITCH.seconds.toFixed(2)};
+${GLITCH.steps
+  .map(({ until, split }) => {
+    const { r, c } = SPLITS[split];
+    const px = (Math.abs(r - c) / 2) * STREAM.ringGlitch;
+    return `        if (t < ${until.toFixed(2)}) return ${px.toFixed(1)};`;
+  })
+  .join("\n")}
+        return 0.0;
+      }
+`;
+
+/**
+ * Rings: pieces from ringGeometry.ts, bent into place and spun around the beam axis in the
+ * vertex shader. Drawn in two passes so the beam sits between them:
+ * back pass (dimmed) → beam → front pass (bright).
+ *
+ * `copy`: not the rings but their red or blue light, only there while a ring glitches in (intro).
+ */
+export function createRingMaterial(
+  pass: "back" | "front",
+  solid: boolean,
+  colors: { cyan: Color; ice: Color; magenta: Color },
+  copy?: { side: "red" | "blue"; light: Color },
+) {
+  return new ShaderMaterial({
+    ...(copy ? additive : { transparent: true, depthWrite: solid }),
+    uniforms: {
+      ...revealUniforms,
+      uTime: { value: 0 },
+      uCamPos: { value: new Vector3() },
+      uCopy: { value: !copy ? 0 : copy.side === "red" ? 1 : -1 },
+      uLight: { value: copy?.light ?? colors.cyan },
+      uFront: { value: pass === "front" ? 1 : 0 },
+      uCyan: { value: colors.cyan },
+      uIce: { value: colors.ice },
+      uMagenta: { value: colors.magenta },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aArc;   // from angle, to angle, inner radius, outer radius
+      attribute vec4 aPlace; // height, thickness, opacity, rad/s
+      attribute vec2 aLook;  // color (0 cyan, 1 ice, 2 magenta), level from the top
+      uniform float uTime, uRingLevel, uRingEvery;
+      uniform float uCopy; // 0 the ring, 1 its red light, -1 its blue light
+      uniform vec3 uCyan, uIce, uMagenta, uLight;
+      varying vec3 vColor;
+      varying float vAlpha;
+      varying vec3 vWorld;
+      ${ringGlitchGLSL}
       void main() {
-        vec2 w = max(fwidth(vCell), vec2(1e-4));
-        vec2 id = floor(vCell);
-        vec2 f = vCell - id;
-        id.x = mod(id.x, fCells.x);
-        id.y = min(id.y, fCells.y - 1.0);
-        float seed = fCells.w;
-
-        // Every sector gets its own fill: some nearly solid, some thin, some empty.
-        float sector = hash(vec2(floor(id.x / fCells.z) + seed, 71.0));
-        float density = fLook.x;
-        if (fCells.z > 1.5) density *= sector < 0.14 ? 0.0 : mix(0.75, 1.15, sector);
-        float lit = step(hash(vec2(id.x + seed * 3.0, id.y + 13.0)), density);
-        // Intro: a disk's cells switch on one by one, each with a short flash.
-        float since = fOn - hash(vec2(id.x + seed, id.y + 5.0)) * 0.8;
-        lit *= step(0.0, since) * step(0.001, fOn);
-        float flash = 1.0 - smoothstep(0.0, 0.2, since);
-        // Characters: every nth column stays dark.
-        float column = fLook.z > 0.5 ? step(0.5, mod(id.x, fLook.z)) : 1.0;
-
-        float gapX = (1.0 - fLook.y) * 0.5;
-        float gapY = fCells.y > 1.5 ? 0.12 : 0.0;
-        float cell = lit * column * cover(f.x, gapX, 1.0 - gapX, w.x) * cover(f.y, gapY, 1.0 - gapY, w.y);
-        // Cells smaller than a pixel: their average instead.
-        float average = min(density, 1.0) * fLook.y * (1.0 - 2.0 * gapY) * (fLook.z > 0.5 ? 1.0 - 1.0 / fLook.z : 1.0);
-        cell = mix(cell, average * fOn, smoothstep(0.7, 1.6, max(w.x, w.y)));
-
-        // Data varies in brightness, from shaded teal to full cyan. A few cells run hot and catch the bloom.
-        float heat = hash(vec2(id.x + seed, id.y + 47.0));
-        float hot = step(0.9, heat);
-        float ice = min(fTint, 1.0); // 1 = plates, plain ice
-        vec3 data = mix(mix(uShade, uCyan, smoothstep(0.0, 0.6, heat)), uIce * mix(1.35, 1.0, ice), max(max(ice, hot), flash));
-        vec3 color = fTint > 1.5 ? uMagenta * 1.35 : data; // tint 2 = magenta
-        // Brightness fades continuously around the disk (back dim, front bright), no switch at the sides.
-        float a = cell * fLook.w * mix(0.8, 1.0, heat) * mix(0.42, 1.0, smoothstep(-0.7, 0.6, vFacing));
-        if (a < 0.03) discard;
-        gl_FragColor = vec4(color, a);
+        // Intro: a level that isn't on yet is not drawn at all (moved off screen), nor are the copies of a settled one.
+        float age = (uRingLevel - aLook.y) * uRingEvery;
+        float split = glitch(age);
+        if (age <= 0.0 || (uCopy != 0.0 && split == 0.0)) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+        float angle = mix(aArc.x, aArc.y, position.x) + aPlace.w * uTime;
+        float r = mix(aArc.z, aArc.w, position.y);
+        vWorld = vec3(cos(angle) * r, aPlace.x + position.z * aPlace.y, sin(angle) * r);
+        // Top faces lit, side faces in shade (cyan → cyan-shade).
+        float shade = normal.y > 0.5 ? 1.0 : 0.55;
+        vec3 color = aLook.x < 0.5 ? uCyan : aLook.x < 1.5 ? uIce : uMagenta;
+        // Intro: switches on at once like a light, overbright for the glitch's first step.
+        if (age < ${(GLITCH.seconds * GLITCH.steps[0].until).toFixed(3)}) color = uIce * 1.35;
+        vColor = (uCopy == 0.0 ? color : uLight) * shade;
+        vAlpha = aPlace.z;
+        float shift = uCopy * split / ${PX_PER_UNIT.toFixed(1)};
+        gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0) + vec4(shift, 0.0, 0.0, 0.0));
+        // Copies sit half a unit further back, so they show around the ring and never on it.
+        if (uCopy != 0.0) gl_Position.z -= projectionMatrix[3][2] * 0.5 / gl_Position.w;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uCamPos;
+      uniform float uFront;
+      varying vec3 vColor;
+      varying float vAlpha;
+      varying vec3 vWorld;
+      void main() {
+        float facing = dot(normalize(vWorld.xz + 1e-5), normalize(uCamPos.xz + 1e-5));
+        if ((facing >= 0.0) != (uFront > 0.5)) discard;
+        // Brightness fades continuously around the ring (back dim, front bright).
+        // The pass only decides draw order; a hard switch here reads as the
+        // ring entering a surface at its sides.
+        float dim = mix(0.38, 1.0, smoothstep(-0.7, 0.7, facing));
+        gl_FragColor = vec4(vColor, vAlpha * dim);
         #include <colorspace_fragment>
       }
     `,
@@ -522,7 +532,7 @@ const FRAGMENT_VERTEX = /* glsl */ `
   attribute vec3 aOrigin; // radius, angle, y (world)
   attribute vec4 aSeed;   // rise px/s, tumble rad/s, phase 0..1, size px
   attribute float aOrbit; // orbit speed around the beam, rad/s
-  uniform float uTime, uDiskFront;
+  uniform float uTime, uRingFront;
   varying float vAlpha;
   varying float vNy;
   varying vec3 vCenter;
@@ -543,7 +553,7 @@ const FRAGMENT_VERTEX = /* glsl */ `
     vec3 p = rot * (position * aSeed.w / 100.0) + center;
     vNy = (rot * normal).y;
     vAlpha = smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.8, 1.0, life));
-    vAlpha *= smoothstep(0.0, 200.0, uDiskFront + center.y * 100.0); // intro
+    vAlpha *= smoothstep(0.0, 200.0, uRingFront + center.y * 100.0); // intro
     vCenter = center;
     gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0);
   }
@@ -603,7 +613,8 @@ export function createFragmentMaterial(
  * massive object bending spacetime (References/"example lock" side view).
  * The grid sheet stays flat, then plunges into a narrow, very deep throat
  * that runs off the bottom of the screen: depth uWellDepth * r0^2 / (r^2 + r0^2),
- * r0 = uWellRadius. Each core beat sends one ripple out over the sheet.
+ * r0 = uWellRadius. Each core beat sends one wave of data out over the sheet:
+ * small cells on the grid light up as it passes and go out again one by one.
  * Works in Figma px from the beam axis. Fades at the rim and at the
  * viewport edges (uViewport = drawing buffer size, set every frame).
  */
@@ -613,9 +624,10 @@ export function createFloorMaterial(
   well: { depth: number; radius: number },
   pulse: typeof pulseUniforms,
   end: { r0: number; r1: number; edge: number; calm: number },
+  wave: { from: number; to: number; tail: number },
 ) {
   return new ShaderMaterial({
-    ...additive,
+    ...overlay,
     side: DoubleSide,
     uniforms: {
       ...pulse,
@@ -650,13 +662,9 @@ export function createFloorMaterial(
       varying vec2 vP;
       varying float vWell;
       ${calmGLSL}
+      ${cellGLSL}
 
       float sq(float x) { return x * x; }
-      // Anti-aliased line of width w (px) around distance d.
-      float line(float d, float w) {
-        float fw = max(fwidth(d), 1e-4);
-        return 1.0 - smoothstep(w * 0.5, w * 0.5 + fw, abs(d));
-      }
 
       void main() {
         vec2 p = vP;
@@ -672,23 +680,42 @@ export function createFloorMaterial(
         float grid = 1.0 - min(min(gq.x, gq.y), 1.0);
         vec3 c = uCyan * grid * (0.15 + 0.35 * sqrt(vWell)) * rim;
 
-        // One ripple per beat, running out over the sheet.
-        float w = uPulse / ${CORE_PULSE.waveShare.toFixed(2)};
-        if (w < 1.0) {
-          float rr = mix(60.0, 520.0, 1.0 - sq(1.0 - w));
-          float alpha = smoothstep(0.0, 0.09, w) * (1.0 - w);
-          c += mix(uIce, uDusk, uBoost) * (line(r - rr, 2.5) + exp(-sq((r - rr) / 12.0)) * 0.4) * alpha * rim;
+        // One wave of data per beat, from the lock's ring out over the sheet,
+        // set off by the pulse passing the lock. Two cells per grid cell.
+        float w = (uPulse - ${LOCK_PHASE.toFixed(4)}) / ${CORE_PULSE.waveShare.toFixed(2)};
+        float solid = 0.0; // how much the cells cover what is behind them
+        if (w > 0.0 && w < 1.0) {
+          float front = mix(${wave.from.toFixed(1)}, ${wave.to.toFixed(1)}, 1.0 - sq(1.0 - w));
+          vec2 id = floor(q * 2.0);
+          vec2 f = q * 2.0 - id;
+          vec2 fw = max(fwidth(q) * 2.0, vec2(1e-4));
+          float h = hash(id + 31.0);
+          // How far the front has moved past this cell, 0..1 of the wave's tail. Ragged, not a clean circle.
+          float past = (front - length(id + 0.5) * uCell * 0.5 - (h - 0.5) * 40.0) / ${wave.tail.toFixed(1)};
+          float on = step(0.0, past) * step(past, 1.0) * step(hash(id + 7.0), 0.75 - 0.6 * past);
+          float cell = on * cover(f.x, 0.14, 0.86, fw.x) * cover(f.y, 0.14, 0.86, fw.y);
+          vec3 data = mix(uCyan * 0.6, uDusk * 0.8, max(uBoost, step(h, 0.04)));
+          data = mix(data, uIce * 0.9, 1.0 - smoothstep(0.0, 0.12, past));
+          float strength = (1.0 - w) * step(${wave.from.toFixed(1)}, r) * rim;
+          cell *= (1.0 - 0.7 * past) * strength;
+          solid = cell;
+          c += data * cell;
+          // The grid lines light up along with it.
+          float under = (front - r) / ${wave.tail.toFixed(1)};
+          c += uCyan * grid * 0.45 * smoothstep(-0.1, 0.05, under) * (1.0 - smoothstep(0.05, 1.0, under)) * strength;
         }
 
         // End of the descent: bright near the well, near-black toward the
         // edges and behind panels.
         float lit = mix(${end.edge.toFixed(3)}, 1.0, 1.0 - smoothstep(${end.r0.toFixed(1)}, ${end.r1.toFixed(1)}, r));
-        c *= mix(1.0, lit * (1.0 - ${end.calm.toFixed(3)} * calmMask()), uEnd);
+        float dim = mix(1.0, lit * (1.0 - ${end.calm.toFixed(3)} * calmMask()), uEnd);
+        c *= dim;
+        solid *= dim;
 
         // Deep in the throat triangles collapse on screen and fwidth() turns
         // inf/NaN; drop those pixels, or bloom spreads the NaN over the frame.
         if (any(isnan(c)) || any(isinf(c))) discard;
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(c, solid);
         #include <colorspace_fragment>
       }
     `,
@@ -735,7 +762,7 @@ export function createLockMaterial(
       float sq(float x) { return x * x; }
 
       void main() {
-        float glow = exp(-sq(length(vXZ) / 50.0)) * (0.35 + 0.9 * pulseFlare(uPulse));
+        float glow = exp(-sq(length(vXZ) / 50.0)) * (0.35 + 0.9 * lockFlare(uPulse));
         vec3 tint = mix(uRest, uHover, uBoost);
         vec3 col = mix(uVoid, tint, 0.12 + 0.08 * uBoost) + mix(uIce, tint, 0.5) * glow * 0.45;
         float alpha = clamp(0.55 + 0.25 * glow, 0.0, 1.0);
@@ -766,7 +793,7 @@ export function createLockEdgeMaterial(colors: { rest: Color; hover: Color; ligh
       uniform vec3 uRest, uHover, uLight;
       ${pulseFlareGLSL}
       void main() {
-        vec3 col = mix(mix(uRest, uHover, uBoost), uLight, 0.2 * pulseFlare(uPulse)) * (2.0 + 0.6 * uBoost);
+        vec3 col = mix(mix(uRest, uHover, uBoost), uLight, 0.2 * lockFlare(uPulse)) * (2.0 + 0.6 * uBoost);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }
@@ -774,21 +801,23 @@ export function createLockEdgeMaterial(colors: { rest: Color; hover: Color; ligh
   });
 }
 
+/** One band of the lock's ring: radii px, cells around, rows, share of lit cells, cells per sector, rad/s, brightness. */
+type LockBand = { r0: number; r1: number; cells: number; rows: number; density: number; sector: number; turn: number; alpha: number };
+
 /**
- * Soft glow ring on the sheet under the hovering lock, like its shadow cast
- * in light. Flat ring geometry in px (local xy); the profile is a soft band
- * at `r` px, `width` wide, over a faint disc. Takes the lock's tint (rest →
- * hover with uBoost), breathes with the bob (`uLift` 0..1: brighter and
- * tighter as the lock comes down) and flares on each beat.
+ * The lock's own ring, a data disk flat on the sheet under it: concentric
+ * `bands` of data cells, counter-rotating. Flat ring geometry in px (local xy). Takes the lock's tint
+ * (rest → hover with uBoost), a little brighter as the lock comes down (`uLift` 0..1). Flares on each
+ * beat, which then runs on as the floor wave.
  */
-export function createLockShadowMaterial(
-  colors: { rest: Color; hover: Color },
-  spec: { r: number; width: number },
+export function createLockRingMaterial(
+  colors: { rest: Color; hover: Color; light: Color },
+  bands: ReadonlyArray<LockBand>,
   pulse: typeof pulseUniforms,
 ) {
   return new ShaderMaterial({
-    ...additive,
-    uniforms: { ...pulse, uRest: { value: colors.rest }, uHover: { value: colors.hover }, uLift: { value: 0.5 } },
+    ...overlay,
+    uniforms: { ...pulse, uRest: { value: colors.rest }, uHover: { value: colors.hover }, uLight: { value: colors.light }, uLift: { value: 0.5 }, uTime: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec2 vP;
       void main() {
@@ -797,18 +826,39 @@ export function createLockShadowMaterial(
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uPulse, uBoost, uLift;
-      uniform vec3 uRest, uHover;
+      #include <common>
+      uniform float uPulse, uBoost, uLift, uTime;
+      uniform vec3 uRest, uHover, uLight;
       varying vec2 vP;
       ${pulseFlareGLSL}
-      float sq(float x) { return x * x; }
+      ${cellGLSL}
+
+      /** One band: b = inner, outer radius, cells around, rows. l = lit share, cells per sector, rad/s, brightness. */
+      float band(vec4 b, vec4 l, float r, float angle, vec2 px) {
+        vec2 v = vec2((angle / PI2 + 0.5 - fract(l.z * uTime / PI2)) * b.z, (r - b.x) / (b.y - b.x) * b.w);
+        vec2 w = max(px * vec2(b.z / PI2, b.w / (b.y - b.x)), vec2(1e-4));
+        vec2 id = floor(v);
+        vec2 f = v - id;
+        if (id.y < 0.0 || id.y >= b.w) return 0.0;
+        id.x = mod(id.x, b.z);
+        float sector = hash(vec2(floor(id.x / l.y), b.x));
+        float lit = step(hash(vec2(id.x + b.x, id.y + 5.0)), l.x) * step(0.14, sector);
+        float gapY = b.w > 1.5 ? 0.12 : 0.0;
+        return lit * l.w * cover(f.x, 0.14, 0.86, w.x) * cover(f.y, gapY, 1.0 - gapY, w.y);
+      }
+
       void main() {
-        float r0 = ${spec.r.toFixed(1)} * (1.04 - 0.08 * (1.0 - uLift));
         float r = length(vP);
-        float band = exp(-sq((r - r0) / ${(spec.width / 2).toFixed(1)}));
-        float disc = exp(-sq(r / r0)) * 0.25;
-        float k = (band + disc) * (0.32 + 0.1 * (1.0 - uLift) + 0.35 * pulseFlare(uPulse));
-        gl_FragColor = vec4(mix(uRest, uHover, uBoost) * k, 1.0);
+        float angle = atan(vP.y, vP.x);
+        // Size of a screen pixel here, along the circle (rad) and across it (px). Not fwidth(angle): it jumps at the seam.
+        vec2 dx = dFdx(vP), dy = dFdy(vP);
+        vec2 n = vP / r, t = vec2(-n.y, n.x);
+        vec2 px = vec2((abs(dot(dx, t)) + abs(dot(dy, t))) / r, abs(dot(dx, n)) + abs(dot(dy, n)));
+        float k = 0.0;
+        ${bands.map((b) => `k += band(vec4(${[b.r0, b.r1, b.cells, b.rows].map((x) => x.toFixed(1)).join(", ")}), vec4(${[b.density, b.sector, b.turn, b.alpha].map((x) => x.toFixed(3)).join(", ")}), r, angle, px);`).join("\n        ")}
+        float flare = lockFlare(uPulse);
+        vec3 tint = mix(mix(uRest, uHover, uBoost), uLight, 0.35 * flare);
+        gl_FragColor = vec4(tint * k * (0.6 + 0.08 * (1.0 - uLift) + 0.5 * flare + 0.5 * uBoost), k);
         #include <colorspace_fragment>
       }
     `,

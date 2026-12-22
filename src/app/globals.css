@@ -79,6 +79,9 @@
   --color-indigo-raised: #1e2a5a;
   --color-sky-mid: #3a2a6e;
   --color-light: #ffffff;
+  /* The two sides of the rings' color split while they glitch in (glitch.ts). Light only, never UI. */
+  --color-split-red: #ff0000;
+  --color-split-blue: #0095ff;
   /* Private side (/core): one step darker than void (PRODUCT.md: "private side darker"). */
   --color-core-void: #03040e;
 

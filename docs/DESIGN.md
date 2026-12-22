@@ -16,7 +16,7 @@ Tokens below are taken from the Figma variables and text styles. If Figma and th
 All site copy is in **English**.
 
 
-The page is a single scroll along **the data stream**: a vertical beam of light, wrapped in level data disks, with wireframe cube fragments drifting around it. The top of the stream (light source) is the hero. Scrolling moves the camera **down** the stream and **around** it at the same time. The bottom of the stream is the emitter, the Core: that is where "Enter Core" leads into the private area.
+The page is a single scroll along **the data stream**: a vertical beam of light, wrapped in level rings of data blocks, with wireframe cube fragments drifting around it. The top of the stream (light source) is the hero. Scrolling moves the camera **down** the stream and **around** it at the same time. The bottom of the stream is the emitter, the Core: that is where "Enter Core" leads into the private area.
 
 Mood: dusk sky in the Vex Network (deep navy at the top, magenta/pink haze in the middle), cyan wireframe light, pixel type for titles.
 
@@ -58,6 +58,7 @@ Scene tokens (Figma variables, only for the stream and sky):
 | `--color-indigo-raised` | `#1E2A5A` | Lit cube faces |
 | `--color-sky-mid` | `#3A2A6E` | Middle stop of the sky gradient |
 | `--color-light` | `#FFFFFF` | Light source and beam core only. Never for text or UI |
+| `--color-split-red`, `--color-split-blue` | `#FF0000`, `#0095FF` | The two sides of the rings' color split while they glitch in (see "Intro"). Light only, never for text or UI |
 
 Private side (`/core`, code only):
 
@@ -150,7 +151,7 @@ Glass panels carry 14px cyan corner brackets (2px stroke) on all four corners.
 | Link line | Mono/Data, lowercase, dusk-pink, starts with `↳`: `↳ this site's namesake · source on github ↗` (Astrid), `↳ behind the scenes · source on github ↗` (astridcore.dev). The hero's scroll hint (`scroll, and the camera takes you along`) uses the same style without the arrow, as its own line under the intro |
 | Tethers | Code only (`chrome/Tethers.tsx`), desktop only (≥ 768px). Every panel marked `tether` gets a 1px trace from its inner edge, 34px below its top: a straight run, a 45° bend (≤ 46px) and a straight lead (≤ 70px) into a diamond node (12px, void fill, 1.5px stroke) on the beam at the viewport center, plus a 6px square terminal on the panel edge. Trace vex-cyan at 0.6; dusk-pink for the current entry (`tether={{ now: true }}`). Panels closer than 48px to the beam get none. Tethered: 01 profile + photo, 02 clusters, 03 Astrid + astridcore.dev, 04 entries. Headers and 05 stay untethered |
 | Core Gate (05) | No text, no explanation. The Core lock (WebGL, see the emitter floor) lies over the spacetime well; the beam drops through its keyhole. Button/Core outline variant `ENTER CORE →` below (anchor + 176px; the same button as the login arrow: magenta frame at 70%, void 55%, dusk-pink text; on hover/focus it fades over 200ms to a full magenta frame, `--cta-fill` at 55% (translucent), a 36px glow and ice text). Hovering or focusing it sets the core to boost: the lock's edge turns from magenta-core to vex-cyan and glows brighter, core light turns dusk pink, the heartbeat speeds up from 7 s to 1.5 s |
-| Social Node (05) | Component `Social Node` with `State=Default|Hover`, props `Label` (text) and `Icon` (instance swap). 46px rotated square (void 0.85, 1.5px cyan border 0.55, cyan glow) holding a 24px icon, Mono/Data label below (`GITHUB ↗`, `LINKEDIN ↗`, `DISCORD·COPY`, no spaces so it clears the screen edge on phones). A node stays at least `--gutter-mobile` (20px) inside the screen edge, even when its ring point is closer. Sits on the contact orbit (ellipse around the lock, rx 330 / ry 118). The nodes ride the ring with the camera while the contact panel scrolls with the page, so a node fades out over 48px as it slides under the panel and is hidden while beneath it (`OrbitRing`). Click: GitHub/LinkedIn open in a new tab, Discord copies `paul_lauer` and the label shows `COPIED ✓` for 1.5s. Needs an aria-label. Motion: fly in along the orbit while scrolling into 05, then rest. Reduced motion: static |
+| Social Node (05) | Component `Social Node` with `State=Default|Hover`, props `Label` (text) and `Icon` (instance swap). 46px rotated square (void 0.85, 1.5px cyan border 0.55, cyan glow) holding a 24px icon, Mono/Data label below (`GITHUB ↗`, `LINKEDIN ↗`, `DISCORD·COPY`, no spaces so it clears the screen edge on phones). A node stays at least `--gutter-mobile` (20px) inside the screen edge, even when its orbit point is closer. Sits on the contact orbit (an invisible ellipse around the lock, rx 330 / ry 118; its dashed dusk-pink line was removed, Paul, 2026-12-22). The nodes ride it with the camera while the contact panel scrolls with the page, so a node fades out over 48px as it slides under the panel and is hidden while beneath it (`SocialOrbit`). Click: GitHub/LinkedIn open in a new tab, Discord copies `paul_lauer` and the label shows `COPIED ✓` for 1.5s. Needs an aria-label. Motion: fly in along the orbit while scrolling into 05, then rest. Reduced motion: static |
 | Logo | Astrid pixel mark by Paul (2026-12-08): 20 × 20 pixel shape with one magenta eye (2 × 2, `#e2337f`) inside the inner chamber and a flat circular glow (25% magenta, no fade). Files `public/logo/astrid-{deep,blue,cyan}.svg`, favicon `src/app/icon.svg`. Versions (outline `#03040e` in all): deep `#221a38` / `#0e0c1f`, **blue** outer `#17215a` / chamber `#0a0f2c` (used everywhere on the site since 2026-12-09), cyan `#6ff2e6` / `#2b5b65`. Always render pixelated (`image-rendering: pixelated`), at whole multiples of 20px where possible (24px in nav and sidebar is the exception for alignment). Static on the site for now; animation states (idle, working, looking: eye moves orthogonally only) are designed on the Astrid icon canvas |
 | Icon slots | `Icon/GitHub (slot)`, `Icon/LinkedIn (slot)`, `Icon/Discord (slot)`: 24×24 components. Paste the official logo SVG from each brand's asset kit into the slot (single color, ice); in code use an icon package. Logos are not drawn by hand |
 | HUD line | Bottom left (24px from the edges): three Mono/Data readout lines at ice 0.75 (`cam.θ 000°`, `depth 0000`, `core: astrid`) stacked above `↓ SCROLL TO ORBIT` in Mono/Label (ice 0.85). θ and depth count live while scrolling. At 05 the prompt becomes `● CORE REACHED`. While a panel scrolls through it (8px clearance) it fades to `--hud-covered` (0.12) over `--dur-ui`, so the texts never overlap. Readouts hidden on mobile |
@@ -173,23 +174,22 @@ Every station frame repeats the shell: sky gradient, glows, the stream instance 
 | 02 Skills | Small header panel; three clusters spread around the stream: Languages & frameworks (top right), AI & agents (lower left), Tools & methods (lower right) |
 | 03 Projects | Header + Astrid (featured, Display/L title) left; CAM and astridcore.dev stacked right. Three cards only; the header carries one Mono/Data line for the smaller game projects: `// also built · games in unity/c# shipped as webgl builds, and a 2d game in python/pygame` |
 | 04 Background | Header left; five entries alternating sides, sorted by end date (today → 2021). The current one has a dusk-pink date. CAM is told in full in 03 Projects: its entry here keeps date, title and team line and links there (`↳ full story in 03 projects`, Mono/Data cyan) instead of repeating the text |
-| 05 Contact | Contact panel ("Let's talk.", availability, the email row as the one mail action; no separate Email me button) left, static. GitHub, LinkedIn and Discord are Social Nodes (icons) on a dashed dusk-pink orbit around the lock; Core Gate (lock + Enter Core) centered on the emitter; footer `© 2026 PAUL ONYEIKEDI · ASTRIDCORE.DEV` bottom right; HUD reads `● CORE REACHED` |
+| 05 Contact | Contact panel ("Let's talk.", availability, the email row as the one mail action; no separate Email me button) left, static. GitHub, LinkedIn and Discord are Social Nodes (icons) on an orbit around the lock (no line drawn); Core Gate (lock + Enter Core) centered on the emitter; footer `© 2026 PAUL ONYEIKEDI · ASTRIDCORE.DEV` bottom right; HUD reads `● CORE REACHED` |
 
 ## The data stream
 
 Built as a WebGL scene from the spec in `Stream/Full` (`14:21`):
 - **Beam:** constant-width cylinder (≈ 88px), soft cyan body, white core line, fine dashed vertical data lines, small randomly scattered dashes and bits. No horizontal rows of particles in the beam, no long vertical streaks.
-- **Data disks** (code only since 2026-12-22, replaces the block rings; reference: the rings in Destiny's Vex Network, Paul's original idea): flat disks around the stream, each made of concentric bands of tiny broken data segments with dark gaps, some bands reading like glyphs. Code: `diskGeometry.ts` (which bands a disk has), `createDiskMaterial` in `materials.ts` (draws the segments), clusters in `STREAM.disks`. Perfectly level (no tilt, no offset), constant overall size along the height. Five types (Paul, 2026-10-19), mixed randomly, 1–3 nested per level (only small ones right above the lock):
-  1. small, thin (r 72–100): 3–4 long segments and a hairline
-  2. small, thick (r 84–104): a two-row ladder of many small segments
-  3. medium, thin, nearly transparent (r 150–214): three rows of fine glyphs between two broken hairlines
-  4. medium, thick (r 178–222): the full disk. Ladder rim, three-row glyph track, inner ladder, a few ice plates, now and then a magenta one
-  5. large (r 290–460): 1–3 fine broken lines around the stream (may pass behind panels)
-
-  **Completely flat** (Paul, 2026-12-22): no rims, no thickness. Every band is split into sectors with their own density, about one in seven empty, so it looks broken up. Segments run from cyan-shade to vex-cyan; one in ten is ice and catches the bloom. Segments smaller than a pixel blend into an even glow instead of flickering.
-- **Viewing angle:** the stream is tilted toward the camera (reference: `References/reference to beam angle..png`). Disks open up toward the bottom of the screen: ellipse ratio ≈0.15 at the top, ≈0.22 at the center, ≈0.29 at the bottom. Figma's flat 0.138 is superseded. In code this is a 12.7° camera pitch with a long (8°) lens.
+- **Rings:** perfectly level relative to the stream (no individual tilt, no offset), constant overall size along the height. Five types, mixed randomly, 1–3 nested per level:
+  1. small, thin, 3–4 long segments
+  2. small, thick, many tiny blocks + thin inner line
+  3. medium, thin, nearly transparent, many fine elements + hairline ticks
+  4. medium, thick blocks with machinery chunks, tick band, occasional magenta segment
+  5. large, 1–3 fine lines around the stream (may pass behind panels)
+  Code: `ringGeometry.ts` (where every block and line sits), `createRingMaterial` in `materials.ts` (bends and turns them), clusters in `RING_CLUSTERS`. Flat data disks were tried in between and dropped: Paul prefers the block rings (2026-12-22).
+- **Viewing angle:** the stream is tilted toward the camera (reference: `References/reference to beam angle..png`). Rings open up toward the bottom of the screen: ellipse ratio ≈0.15 at the top, ≈0.22 at the center, ≈0.29 at the bottom. Figma's flat 0.138 is superseded. In code this is a 12.7° camera pitch with a long (8°) lens.
 - **Spacing:** clusters of 2–3 tightly stacked levels, then a gap.
-- **Depth:** brightness fades continuously around each disk, dim at the back and bright at the front (no hard switch at the sides); the beam sits between the back and front halves.
+- **Depth:** brightness fades continuously around each ring, dim at the back and bright at the front (no hard switch at the sides); the beam sits between the back and front halves.
 - **Fragments:** small wireframe cubes only (no large bodies), in front of and behind the stream, drifting outward with height.
 - **Top (open beam):** no visible source and no hardware. The beam starts 400px above the page (off screen) and fades in over 520px, so at the top of the page it comes down out of the dark under the nav, as if the stream were endless. Figma's first ring cluster (y 37–148) stays left out so the top stays open.
 - **Bottom (emitter floor, spacetime well):** the beam falls into a gravity well, drawn like the textbook picture of a massive object bending spacetime (references: `References/example ssm..png`, side view in `References/example lock.png`). A cyan grid sheet (40px cells at 45°) covers the ground out to r 1150, where the skyline stands, fading out from r 800 to that edge (so no grid draws over the buildings) and at the viewport's left, right and bottom edges. It stays flat, then plunges into a narrow, very deep throat (depth 900 · r0²/(r²+r0²), r0 40px) that runs off the bottom of the screen; grid lines brighten down the throat. The core (beam end) sits at the bottom of the throat, off screen. The Core Gate anchor (720/610 in the 05 frame) lines up with Figma y 4440, 70px above the sheet. The **Core lock** lies flat on the sheet over the well's mouth, covering it: one solid padlock silhouette (no circuit traces), not a 3D object. Body 160×130px (corner 22), shackle arch r 50 with a 20px bar on 24px legs, keyhole (r 17 round part, tapered slot) centered on the beam axis so the beam drops through it. Dark glass with a neon edge: a void plate at ~55% opacity (faintly tinted by the edge color), so the grid shows through dimmed and the lock separates from the pink floor; a bright magenta-core outline that blooms carries the color (vex-cyan on boost); ice core glow around the keyhole, flaring on each beat. Turned like the floor grid (45° steps): at 315°, the grid direction closest to the station-05 camera angle (300°), so its edges run along the grid lines. It hides the beam below it except through the keyhole. No motion of its own.
@@ -202,13 +202,14 @@ Built as a WebGL scene from the spec in `Stream/Full` (`14:21`):
 
 ### Core heartbeat (code only, WebGL)
 
-One clock (`src/orbit/scene/corePulse.ts`) drives three things so they read as a single beat:
+One clock (`src/orbit/scene/corePulse.ts`) drives everything below as a single beat. The light leaves the core deep in the well; the moment it passes the lock (`LOCK_PHASE`, 28% into the beat) the lock flares and the data wave sets off (Paul, 2026-12-22):
 
 | Element | Motion |
 |---|---|
-| Core flare | Core glow around the Core lock's keyhole and the emitter glow flare on each beat (sharp rise over 3% of the beat, fast decay) |
+| Core flare | Core glow around the Core lock's keyhole, the lock's edge and the lock's ring flare as the light passes the lock (sharp rise over 3% of the beat, fast decay); the emitter glow at the bottom of the throat flares as the light leaves it |
 | Gulp | A bulge wider than the beam (≈84px) leaves the core at the bottom of the throat and rises ≈1700px over 80% of the beat, slowing down and shrinking into the core line instead of fading out |
-| Well ripple | One ripple per beat runs out over the spacetime sheet to r 520 over 70% of the beat, fading as it grows |
+| Data wave | One wave of data per beat runs from the lock's ring out over the spacetime sheet to r 560, setting off as the light passes the lock and crossing in 36% of the beat (≈2.5 s, 0.5 s on hover), slowing down and fading (Paul, 2026-12-22, replaces a soft glowing circle). Square cells on the floor grid (two per grid cell) flash ice at a ragged front, turn cyan and go out one by one over a 130px tail, a few of them dusk-pink; the grid lines light up along with it. `STREAM.emitter.wave` |
+| Lock ring | A flat data disk of its own on the sheet under the lock, in the style of the floor's data wave: a two-row ladder (r 115–133) between two broken hairlines, counter-rotating (one turn in 50–125s). Vex-cyan, flaring lighter on each beat (a pink flash was tried and dropped, Paul, 2026-12-22); magenta-core on Enter Core hover. `STREAM.emitter.lock.ring` |
 
 Beat: 7 s at rest, 1.5 s while Enter Core is hovered or focused (eased, no phase jump). Color eases from ice to dusk pink with the same boost. Under reduced motion the beat holds between pulses (nothing in flight); hover still tints the core.
 
@@ -219,17 +220,17 @@ The stream is never fully still, but it moves slowly enough to read as atmospher
 
 | Element | Motion |
 | --- | --- |
-| Disk type 1 (small, thin, 3–4 long segments) | Rotates around the beam axis, one turn per ~40s |
-| Disk type 2 (small, thick ladder) | ~55s per turn |
-| Disk type 3 (medium, thin, nearly transparent) | ~70s per turn |
-| Disk type 4 (medium, thick, the full disk) | ~60s per turn |
-| Disk type 5 (large, fine outer lines) | ~90s per turn, the slowest |
-| Direction | Each cluster gets a random direction and its levels alternate. Inside a disk the bands turn at their own speed (0.5–1.2×), some against the rim |
-| Variation | Each disk's speed is its type's value ±20% (seeded random), so no two move in lockstep |
+| Ring type 1 (small, thin, 3–4 long segments) | Rotates around the beam axis, one turn per ~40s |
+| Ring type 2 (small, thick, many tiny blocks) | ~55s per turn |
+| Ring type 3 (medium, thin, nearly transparent) | ~70s per turn |
+| Ring type 4 (medium, thick, machinery chunks) | ~60s per turn |
+| Ring type 5 (large, fine outer rings) | ~90s per turn, the slowest |
+| Direction | Each ring gets a random direction; within a cluster, neighbouring rings alternate where possible so they visibly counter-rotate |
+| Variation | Each ring's speed is its type's value ±20% (seeded random), so no two rings move in lockstep |
 | Fragments (wireframe cubes) | Drift slowly upward (~4–10 px/s, varied) and outward a little, orbit the beam counter-clockwise seen from above (~one turn per 60–120s, so front cubes cross the beam left → right in front of it and back cubes right → left behind it), tumble on all axes (~one turn per 20–40s), fade out near the top/edges and respawn near the beam. Front cubes are opaque |
 | Beam particles | Three layers, 24 / 36 / 48 px/s upward (0.32× the Figma prototype's 75 / 112.5 / 150, slowed on request) |
 | Easing | All ambient motion is linear and continuous, no easing, no pulsing |
-| Performance | All disks are one instanced mesh in two draw calls (back and front half); their segments are drawn in the shader, so no block geometry is built while the page loads; pause the render loop when the tab is hidden or the canvas is off-screen |
+| Performance | One shared block and one shared line, instanced: two draw calls for the back half of all rings, two for the front. While the rings glitch in, each of their two color copies takes as many again. A few numbers per copy place it, so there is little to build while the page loads; pause the render loop when the tab is hidden or the canvas is off-screen |
 | Reduced motion | `prefers-reduced-motion: reduce`: no rotation, no drift, no particle flow. The scene renders one still frame |
 
 
@@ -240,17 +241,18 @@ The stream is never fully still, but it moves slowly enough to read as atmospher
 
 ### Intro (code only, WebGL)
 
-Paul's idea (2026-12-22): while the page is still loading, the scene builds itself up, so nobody looks at an empty sky. Plays on every full load of the front page, starting 350ms after the text began to switch on: text first, then beam, then disks.
+Paul's idea (2026-12-22): while the page is still loading, the scene builds itself up, so nobody looks at an empty sky. Plays on every full load of the front page, starting 350ms after the text began to switch on: text first, then beam, then rings.
 
 | Step | Motion |
 | --- | --- |
 | Beam | 0–0.8s: grows from the bottom of the screen up, with a glowing tip, fast at first and slowing down |
-| Disks | 0.45–1.9s: switch on from top to bottom. Each disk's segments light up one by one in random order, with a short ice flash; cubes fade in with them |
+| Rings | From 0.6s: one level after another from top to bottom, 0.05s apart (Paul, 2026-12-22; rings at the same height count as one). Each ring zaps in (Paul, 2026-12-22): on at once, no fade, bright ice for the first 50ms, with a red copy on its right and a blue one on its left that close in within 400ms (`effects/glitch.ts`, the distances and steps of the panels' `crt-content`, three times as wide: `STREAM.ringGlitch`), then plain. Nothing jumps sideways, neither the ring nor the colors: that read as a wobble (Paul, 2026-12-22). Cubes fade in with them. About 8 levels on a 900px high screen, so the build-up ends after ~1.4s; phones show about twice as many. `RINGS` in `intro/main.ts` |
+| Ring split | Behind the ring lie two copies in pure light, red (`--color-split-red`) and blue (`--color-split-blue`), so the ring keeps its cyan. Blue instead of the panels' cyan, which wouldn't show next to a cyan ring. Only while the page loads: a constant split was tried and dropped (Paul, 2026-12-22) |
 | Handover | The scene keeps running and follows the scroll. When the full scene is ready it fades in on top (`--dur-handover`, 700ms), at the same moment of the same animation, so only the bloom appears |
 | Reduced motion | No build-up: the finished still frame straight away |
 | Slow devices | Three frames over 40ms lower the resolution (dpr 1.75 → 1 → 0.6). Still slow after the build-up: the picture holds still until the full scene is there |
 
-How it works: `src/orbit/intro/main.ts` is a small WebGL renderer of its own (~14 KB compressed, the full scene's libraries are ~250 KB), bundled by `scripts/intro.mjs` and loaded next to the stylesheet. It uses the full scene's shaders, disks, cubes, dust and camera (`materials.ts`, `diskGeometry.ts`, `fields.ts`, `framing.ts`), so a change there changes both. Not in the intro: bloom, floor, lock, contact ring.
+How it works: `src/orbit/intro/main.ts` is a small WebGL renderer of its own (~14 KB compressed, the full scene's libraries are ~250 KB), bundled by `scripts/intro.mjs` (while `npm run dev` runs, `next.config.ts` rebuilds it on every change) and loaded next to the stylesheet. It uses the full scene's shaders, rings, cubes, dust and camera (`materials.ts`, `ringGeometry.ts`, `fields.ts`, `framing.ts`), so a change there changes both. Not in the intro: bloom, floor, lock. It follows the scroll by the same math as the page (`store/scrollView.ts`, `framing.ts`), so a reload further down starts at the right angle, with the skyline standing on the floor's edge or already sunk into it (Paul, 2026-12-22: at the core entry no skyline may show).
 
 ### Panel power-on (code only)
 
@@ -260,7 +262,7 @@ Every glass panel switches on like an old CRT the first time it scrolls into vie
 | --- | --- |
 | Panel | `crt-on`, 180ms: clipped from a dot to a soft horizontal line to full size, opacity 0.35 → 1 |
 | Glow | `::after`, 280ms: a soft bright line plus faint scanlines that fade out |
-| Content | `crt-content`, 400ms: fades in while stepping through five SVG filters (`ca-1`…`ca-5`, `src/orbit/effects/ChromaticFilters.tsx`) that split red from green/blue and shift them apart: a real RGB split, settling to clean |
+| Content | `crt-content`, 400ms: fades in while stepping through five SVG filters (`ca-1`…`ca-5`, `src/orbit/effects/ChromaticFilters.tsx`, offsets in `glitch.ts`) that split red from green/blue and shift them apart: a real RGB split, settling to clean |
 | Station 00 (boot) | Hero and Core Telemetry (`data-power-style="boot"`) power on at page load once the three text fonts are loaded (at most 0.8s), started by the `BOOT` script in `src/app/layout.tsx` (`html[data-boot]`) and not by React, so the text never waits for the page's JavaScript; one that is off screen at load (Core Telemetry on phones) boots when it scrolls into view; they do not wait for the stage either, which mounts ~0.7s after the boot started and never during the intro's build-up (`StageLoader`) so its first frame can't hold the content back and the CSS sky shows meanwhile: `crt-boot` 320ms (opacity + slight scale), content 260ms, one scan band 520ms. No RGB split, so the first paint stays light |
 
 Tethers switch on with their panel, 120ms after it: the trace draws from the beam out to the panel (420ms, ease-out), node and terminal fade in (200ms), one ice pulse runs along the trace (700ms).

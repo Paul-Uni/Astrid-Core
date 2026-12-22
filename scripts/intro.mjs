@@ -6,21 +6,24 @@
  * Separate from Next's own build because it must run before React and three are there. It shares the
  * scene's shaders; `three` is swapped for a tiny stand-in (src/orbit/intro/threeLite.ts).
  *
- * Runs on its own before `npm run dev` and `npm run build`. Changed a shader while the dev server is
- * running? Run `npm run intro` once, or the intro keeps showing the old one.
+ * `npm run intro` runs it once, also before `npm run dev` and `npm run build`. While the dev server
+ * runs, next.config.ts calls `watch()`: every change to the intro or the scene's shaders rebuilds it,
+ * reload the page to see it.
  *
  * Everything this script writes is in .gitignore.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { build, context } from "esbuild";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+// No top-level await here: next.config.ts loads this file with require().
+// npm and next both run from the project root.
+const root = process.cwd();
 const OUT = join(root, "public/intro");
 
-const { outputFiles } = await build({
+const options = {
   entryPoints: [join(root, "src/orbit/intro/main.ts")],
   alias: { three: join(root, "src/orbit/intro/threeLite.ts") },
   bundle: true,
@@ -28,15 +31,28 @@ const { outputFiles } = await build({
   format: "iife",
   target: "es2022",
   write: false,
-});
-const code = outputFiles[0].contents;
-const name = `intro.${createHash("sha256").update(code).digest("hex").slice(0, 10)}.js`;
+};
 
-rmSync(OUT, { recursive: true, force: true });
-mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, name), code);
-writeFileSync(
-  join(root, "src/orbit/intro/script.generated.ts"),
-  `// Written by scripts/intro.mjs. Don't edit.\nexport const INTRO_SRC = "/intro/${name}";\n`,
-);
-console.log(`intro: public/intro/${name} (${(code.length / 1024).toFixed(1)} KB)`);
+function save(code) {
+  const name = `intro.${createHash("sha256").update(code).digest("hex").slice(0, 10)}.js`;
+  mkdirSync(OUT, { recursive: true });
+  const old = readdirSync(OUT).filter((file) => file !== name);
+  writeFileSync(join(OUT, name), code);
+  writeFileSync(
+    join(root, "src/orbit/intro/script.generated.ts"),
+    `// Written by scripts/intro.mjs. Don't edit.\nexport const INTRO_SRC = "/intro/${name}";\n`,
+  );
+  for (const file of old) rmSync(join(OUT, file));
+  console.log(`intro: public/intro/${name} (${(code.length / 1024).toFixed(1)} KB)`);
+}
+
+export async function watch() {
+  // Next reads its config more than once per process.
+  if (globalThis.introWatch) return;
+  globalThis.introWatch = true;
+  const onEnd = ({ outputFiles }) => outputFiles?.[0] && save(outputFiles[0].contents);
+  const plugin = { name: "save", setup: (b) => b.onEnd(onEnd) };
+  await (await context({ ...options, plugins: [plugin] })).watch();
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) build(options).then((r) => save(r.outputFiles[0].contents));
