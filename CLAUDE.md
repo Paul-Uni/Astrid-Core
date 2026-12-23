@@ -33,7 +33,7 @@ Next.js 16 (Turbopack), React 19, TypeScript, Tailwind 4, React Three Fiber stag
 - Respect `prefers-reduced-motion`. Motion only where it helps; use the animate / review-animations skills for it.
 - Before hand-rolling a dialog, combobox, toast etc., run `pick-ui-library` (base-ui is already installed).
 - Figma MCP output is a reference for layout and behavior, never code to paste in.
-- No placeholders, TODOs or lorem ipsum unless I ask for one. Current intended placeholders: the photo frame in 01 About (until I provide a photo).
+- No placeholders, TODOs or lorem ipsum unless I ask for one.
 - Never commit: `Resume_Paul_Onyeikedi.pdf`, `*.fig`, `References/`, `docs/references/`, `.claude/settings.local.json`.
 - Never delete `.agents/`: `.claude/skills/*` are symlinks into it.
 - Commit or push only when I ask. Commits end with the Co-Authored-By line from the session.

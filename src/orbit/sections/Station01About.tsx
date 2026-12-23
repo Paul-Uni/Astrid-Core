@@ -1,8 +1,6 @@
 import { GlassPanel } from "@/orbit/ui/GlassPanel";
 import { SectionLabel } from "@/orbit/ui/SectionLabel";
-import { PhotoFrame } from "@/orbit/ui/PhotoFrame";
 import { Section } from "./Section";
-import { mobilePlacement } from "@/orbit/ui/mobilePlacement";
 import { STATIONS } from "@/orbit/tokens/stations";
 
 const INTERESTS = ["AI & machine learning", "Game development", "Strength training", "Cooking"] as const;
@@ -10,17 +8,17 @@ const LANGUAGES = ["German · native", "English · C1"] as const;
 
 /**
  * Station 01 — About. Translated from Figma node 45:1950.
- * Profile panel left (520px wide), photo frame right.
+ * Profile panel right of the beam; the left side stays open for the stream.
  */
 export function Station01About() {
   const station = STATIONS[1]!;
   return (
     <Section station={station}>
       <div className="relative mx-auto h-full min-h-[56.25rem] w-full max-w-[90rem] max-md:flex max-md:flex-col max-md:gap-10 max-md:pt-[6.75rem] max-md:pb-16">
-        {/* Profile panel — Figma pos (80, 150), width 520 */}
+        {/* Profile panel. Figma has it on the left, 520 wide; here it fills the room between the beam and the orbit rail's labels */}
         <GlassPanel
-          className="flex w-[32.5rem] flex-col gap-5 p-8 max-md:gap-4"
-          style={{ position: "absolute", left: "5rem", top: "9.375rem" }}
+          className="flex w-[clamp(22rem,50vw-17rem,28rem)] flex-col gap-5 p-8 max-md:gap-4"
+          style={{ position: "absolute", left: "calc(50% + 5rem)", top: "9.375rem" }}
           m={{ x: 14, w: 346, p: 24 }}
           tether
           aria-labelledby="about-h2"
@@ -58,11 +56,6 @@ export function Station01About() {
             <FactsColumn label="Languages" items={LANGUAGES} />
           </div>
         </GlassPanel>
-
-        {/* Photo frame — Figma pos (958, 232); on phones it comes first */}
-        <div className="absolute left-[58.5rem] top-[14.5rem]" {...mobilePlacement({ x: 40, order: -1 })}>
-          <PhotoFrame tether />
-        </div>
       </div>
     </Section>
   );

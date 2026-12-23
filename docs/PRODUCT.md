@@ -40,7 +40,7 @@ Paul's own site, under his own domain, controlled entirely by him. The site *is*
 
 - **Public, one long scroll page** along the data stream, six stations (see the orbit rail in DESIGN.md):
   - 00 Entry: hero, name, role, status, CTAs
-  - 01 About: profile text, interests (AI/ML, game development, strength training, cooking), languages (German native, English C1), photo of Paul (placeholder frame until the photo exists)
+  - 01 About: profile text, interests (AI/ML, game development, strength training, cooking), languages (German native, English C1)
   - 02 Skills: C#, .NET, Git, OOP, Unity, Python, Java, JavaScript, TypeScript, React, MySQL, SQLite, Docker, RoadRunner · AI & agents: Ollama/local LLMs, tool calling, prompt design, agent CLIs · Methods: Scrum
   - 03 Projects (three cards, plus one "also built" line in the header for the Unity/WebGL and Pygame games): **Astrid** (local AI desktop assistant, Python + Ollama, own message architecture, tool calling, modular skill system; source: https://github.com/Paul-Uni/Astrid) · **CAM** (Complexity Assistance Manager, team project with Carbyte / SE Labs 2025: AI backend in C#, React/TypeScript flowchart editor, Scrum) · **astridcore.dev itself** (this site; "behind the scenes" links to the source: https://github.com/Paul-Uni/Astrid-Core)
   - 04 Background: Working student, adesso SE (from 01/2027) · B.Sc. Informatik, Ruhr-Universität Bochum (since 10/2024) · Simulation lab & research, RUB (2025–2026) · Team project CAM (2025, told in full in 03) · B.Sc. Angewandte Informatik, RUB (10/2021–07/2024) · Abitur, Carl-Strehl-Schule Marburg (2018–2021)

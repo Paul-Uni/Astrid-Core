@@ -149,7 +149,6 @@ Glass panels carry 14px cyan corner brackets (2px stroke) on all four corners.
 | Glass panel | `--panel-*` tokens, padding 32, corner brackets. Powers on like a CRT the first time it scrolls into view (see Motion → Panel power-on) |
 | Orbit Rail | Right edge (56px gutter), items right-aligned, 22px gap. `Orbit Rail/Item` has `State=Active|Inactive`: 8px rotated square (active: filled cyan; inactive: outline at 0.7) + Mono/Data label. **Idle: all squares and labels visible, the current station's label full and the others faint (`--rail-label-idle`, 0.4)**, so the stations read without hovering (Paul, 2026-10-29). Content panels keep ≥ 16px clear of every label in their height range. 05 Contact is drawn in magenta (label dusk-pink, square magenta-core, filled with `--glow-magenta` when active): it holds the Core Gate, the way into the core. Hovering the rail (fine pointers) or focusing it with the keyboard pops all labels in (opacity, 160ms ease-out) on a glass backdrop (void 0.72, cyan border 0.22, blur 18), so they stay readable over content; reference frame `Orbit Rail · hover state (reference)` in Components. Labels: 00 ENTRY · 01 ABOUT · 02 SKILLS · 03 PROJECTS · 04 BACKGROUND · 05 CONTACT. Each square needs an aria-label with its section name |
 | Core Telemetry | Glass panel, Mono/Label title, key/value rows (key ice, value ice/cyan), width 210 content |
-| Photo frame (01 About) | Glass panel (padding 16) with corner brackets, image 268×335 (4:5). Placeholder: indigo fill, cyan scanlines at 0.07, `// IMAGE PENDING`. Caption in Mono/Data below. Replace the placeholder frame with an image fill |
 | Chip | Skill/stack tag. Mono/Data, ice text 0.95, 1px cyan border at 0.35, cyan fill at 0.06, padding 6/10, wraps in rows with 8px gaps |
 | Section Label | `// 0n — NAME` in Mono/Label, cyan 0.9. First line of every section panel |
 | Cluster / Project / Entry panels | Glass panels (padding 22–28) with a Mono/Data meta line (`// NODE 01 · …`), a Heading/M or Display/L title, Body/M text, optional chips. Tied to the beam by a circuit tether (see Tethers). Supersedes the dashed connectors drawn in Figma |
@@ -173,7 +172,7 @@ Every station frame repeats the shell: sky gradient, glows, the stream instance 
 | Station | Content |
 | --- | --- |
 | 00 Entry | Intro panel, status chip, H1 "Hi, I'm Paul." with the role "Software & AI developer" under it (Pixel, Heading/M, vex-cyan, inside the H1; Heading/S on phones), View projects (Button/Ghost) + `Contact me ↓` (Button/Core outline, jumps to 05), Core Telemetry |
-| 01 About | Profile panel (text, interests, languages) left, photo frame right |
+| 01 About | Profile panel (text, interests, languages) right, starting 80px from the beam, 448px wide (narrower below 1440px, so it stays clear of the orbit rail). The left side stays open for the stream, no photo (Paul, 2026-12-23) |
 | 02 Skills | Small header panel; three clusters spread around the stream: Languages & frameworks (top right), AI & agents (lower left), Tools & methods (lower right) |
 | 03 Projects | Header + Astrid (featured, Display/L title) left; CAM and astridcore.dev stacked right. Three cards only; the header carries one Mono/Data line for the smaller game projects: `// also built · games in unity/c# shipped as webgl builds, and a 2d game in python/pygame` |
 | 04 Background | Header left; six entries alternating sides, sorted by end date (today → 2021). The two current ones (adesso SE, B.Sc. Computer Science) are stacked on the right with a dusk-pink date. CAM is told in full in 03 Projects: its entry here keeps date, title and team line and links there (`↳ full story in 03 projects`, Mono/Data cyan) instead of repeating the text |
@@ -302,7 +301,7 @@ In code: below 768px each station is one stacked column. Every panel carries its
 | Nav | `Nav/Mobile`: logo, LOGIN, 40×40 menu button. Links live in the fullscreen menu (station list 00–05 with active diamond, LOGIN, contact line); code: `chrome/MobileMenu.tsx` (button) and `chrome/MobileMenuDialog.tsx` (the menu, loaded shortly after the page and only on phones), a base-ui Dialog (focus trap, Escape, scroll lock), 200ms fade. Picking a station closes the menu, then scrolls |
 | Orbit rail | Diamonds only at the right edge (10px gutter), active one filled; no labels on mobile |
 | 00 Entry | Light and top rings visible above the intro panel; status chip wraps; CTAs stacked full-width; compact telemetry below |
-| 01 About | Photo frame first, then profile |
+| 01 About | Profile only |
 | 05 Contact | Contact panel on top. The stream is offset so the emitter sits under the lock; orbit rx 150 / ry 90 with Discord (left), GitHub (right), LinkedIn (bottom) (`STREAM.emitter.orbit.mobile`); Enter Core below; CORE REACHED + footer centered. On phones the stream lines up with the lock at the end of the page, not at the 05 landing, since 05 is taller than the screen |
 | Telemetry / HUD | Telemetry only on 00, HUD reduced to "SCROLL TO ORBIT" (00) and "CORE REACHED" (05). In code the fixed HUD is hidden on phones and both lines sit in the page |
 | Touch | All tap targets ≥ 40px; no hover states on touch, rail and nav use tap. Exception: rail diamonds get a ~32px hit area (their 32px spacing caps it); the menu is the main navigation on phones |
@@ -375,6 +374,6 @@ These are intentional and part of the identity. Flag them in reviews only if the
 
 - Figma's H1 still reads "Hi, I'm Paul. Welcome to the Core." The code has the role line instead.
 - Gradients (sky, nav fade, light shaft) and the whole `Stream/Full` vector spec use raw hex values. Their colors match the tokens; in code they must reference the CSS variables.
-- Photo is a placeholder until Paul provides one. Project cards have no screenshots yet.
+- 01 About still has the photo frame and the profile panel on the left; the code has only the profile panel, on the right. Project cards have no screenshots yet.
 - No reduced-motion frame.
 - Figma quirk: instances of components whose paints are variable-bound sometimes come out at opacity 1. After creating instances, sync paint opacities from the main component.
