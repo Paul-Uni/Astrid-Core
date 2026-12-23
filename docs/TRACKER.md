@@ -49,7 +49,10 @@ Four containers, each a small separate computer that Docker runs:
 
 1. The browser opens `/core/tracker`. That's a normal website page
    (`src/app/(core)/core/tracker/page.tsx`): it checks that you may see Tracker (`requireAccess`,
-   otherwise 404) and draws an `<iframe src="/core/tracker/app/">`. An iframe is a window in a page
+   otherwise 404) and hands over to `src/core/ui/AppFrame.tsx`. That asks `/core/tracker/app/health`
+   first: 200 draws an `<iframe src="/core/tracker/app/">`, anything else a box saying "Tracker is
+   currently out of service" ([section 7](#7-routine-ship-a-new-tracker-version), "Tracker on and
+   off"). An iframe is a window in a page
    that shows another page. The website draws the shell around it (sidebar, background, dust);
    everything inside the window comes from Tracker.
 2. For every request inside the window, Caddy first asks `web` at `/core/gate/tracker`, with your
@@ -216,6 +219,25 @@ starts. A migration that deletes columns deletes that data too, so be careful wi
 **On the Pi** it's the same idea: `git pull` in the Tracker folder there, then the same
 `up --build -d` with `--profile tunnel` and without `compose.local.yaml`.
 
+**Tracker on and off** (the website keeps running, the data stays). Works from any folder:
+
+```powershell
+docker stop astrid_core-tracker-web-1 astrid_core-tracker-api-1
+```
+
+```powershell
+docker start astrid_core-tracker-web-1 astrid_core-tracker-api-1
+```
+
+While it's off, `/core/tracker` shows "Tracker is currently out of service". The frame comes back by
+itself about 10 seconds after the start. Without `docker stop`, the containers start again whenever
+Docker Desktop starts (`restart: unless-stopped`), so Tracker can be running although you never
+started it that day.
+
+**Which website am I looking at?** `localhost:3000` is the Docker website, with Tracker. `npm run dev`
+moves to `localhost:3001` while Docker holds 3000; it has no Caddy, so Tracker is always out of
+service there.
+
 **Stop everything:** the same command with `down` instead of `up ...`. Add `-v` only if you want to
 **delete the databases** too.
 
@@ -231,6 +253,7 @@ docker compose -f compose.yaml -f compose.local.yaml -f C:/Users/paulo/local/CAs
 |---|---|
 | `/login` shows "A server error occurred" | The tables are missing: `docker compose logs web` then says `Database schema mismatch ... Missing tables user, session, ...`. Run `docker compose run --rm setup`, then restart `web` |
 | `no such table: user` while building the website | Some code asks the database while its file is being loaded. In Docker the build starts with an empty database. Run the query the first time it's needed instead, like `src/core/server/audit.ts` does |
+| "Tracker is currently out of service" | `docker ps` doesn't list both Tracker containers, `tracker-web` can't reach `tracker-api`, `CORE_APP_SECRET` isn't the same for Caddy and Tracker, or the Tracker image is older than its `/health` address (rebuild it) |
 | 403 inside the frame | `CORE_APP_SECRET` isn't the same for Caddy and Tracker |
 | The frame is white | `color-scheme: dark` is missing on `:root` in Tracker, so the browser paints its own white background |
 | Everything reacts slowly in Tracker | The live connection may have fallen back to long polling, see lesson 2 below |

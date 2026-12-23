@@ -32,6 +32,7 @@ app.Use(async (ctx, next) =>
 });
 
 app.UseAntiforgery();
+app.MapGet("/health", () => "ok"); // the website asks this before it shows the frame
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 app.Run();

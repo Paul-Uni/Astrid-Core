@@ -38,7 +38,8 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 - [ ] **Icon** (optional): [step 1 here](../src/core/README.md#add-a-project-to-core), then add
       `icon: "notes"` to that line.
 - [ ] **Page**: copy the folder `src/app/(core)/core/tracker` to `src/app/(core)/core/notes`. In its
-      `page.tsx`, change `tracker` to `notes` in all places.
+      `page.tsx`, change `tracker` to `notes` and `Tracker` to `Notes` in all places. The name is what
+      the "Notes is currently out of service" box says.
 - [ ] **`Caddyfile`**: copy the whole `handle /core/tracker/app/* { ... }` block, paste it below the
       original, and change three things:
 
@@ -69,15 +70,17 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 
 ## Step 3: check it
 
+- [ ] Signed in as admin: `http://localhost:3000/core/notes/app/health` answers `ok`
+      ([what this address is for](#the-health-address)).
 - [ ] Signed in as admin: Notes is in the sidebar and opens in the frame.
 - [ ] In a private window, `http://localhost:3000/core/notes/app/` sends you to `/login`.
 - [ ] Signed in as someone who may not see it: `/core/notes` and `/core/notes/app/` both give a 404.
 
 | Problem | Look at |
 |---|---|
+| "Notes is currently out of service" | `/core/notes/app/health` has to answer 200. Open it in the browser: 502 = the app isn't running, isn't on port 8080 or has another name than `notes-web`; 403 = not the same `CORE_APP_SECRET`; 404 = no `/health` in the app, or the name after `/core/gate/` in the `Caddyfile` |
 | 404 in the frame | `app: true` in `modules.ts`, or the name after `/core/gate/` in the `Caddyfile` |
 | 403 in the frame | The app and Caddy don't have the same `CORE_APP_SECRET` |
-| 502 in the frame | The app isn't running, isn't on port 8080, or has another name than `notes-web` |
 | Page loads without styles or scripts | The app doesn't use the `/core/notes/app/` prefix |
 | Frame is white | `color-scheme: dark` is missing in the app's CSS (the design kit sets it) |
 
@@ -91,10 +94,45 @@ like Tracker.
 - It's a **web app**. A WPF, MAUI or console app can't be shown in the frame; it needs a web version.
 - It listens on port `8080`, over plain HTTP.
 - It lives under `/core/notes/app/`. Caddy passes on the full path.
+- It answers **200** at `/core/notes/app/health` when it's usable, and 503 when a part it needs (its API,
+  its database) is missing. Anything but 200 shows "Notes is currently out of service".
 - It answers **403** if the header `X-Core-Secret` isn't the same as `CORE_APP_SECRET`.
 - It reads the user's name from the header `X-Core-User`, and has no login of its own.
 - It may be framed by its own site (`frame-ancestors 'self'`). Blazor's server mode already sends this.
 - It tells the website you're still active, or you get signed out after 30 minutes.
+
+## The `/health` address
+
+Every connected app needs one. Before the website shows the frame, it asks `/core/notes/app/health`
+whether the app is usable (`src/core/ui/AppFrame.tsx`):
+
+| Answer | What you see |
+|---|---|
+| 200 | The app in its frame |
+| Anything else, or no answer within 5 seconds | "Notes is currently out of service" |
+
+While the box is showing, the website asks again every 10 seconds, so the frame comes back by itself.
+
+- **Simple app:** one line, already part of `Program.cs` in step 2.
+
+  ```csharp
+  app.MapGet("/health", () => "ok");
+  ```
+
+- **App with a database:** use this instead, so a broken database counts as out of service too
+  (`NotesDbContext` is your EF Core context):
+
+  ```csharp
+  app.MapGet("/health", async (NotesDbContext db) => await db.Database.CanConnectAsync()
+      ? Results.Text("ok")
+      : Results.Text("The database is not available", statusCode: 503));
+  ```
+
+- **App with its own API**, like Tracker: the web part's `/health` asks the API's `/health` and answers
+  503 if that fails. See `Program.cs` in `Tracker.Web` and `Tracker.Api`.
+
+Write only `/health` in the code: `UsePathBase` takes care of the `/core/notes/app` in front. Keep
+private data out of the answer.
 
 ## Step 1: create the project
 
@@ -152,6 +190,7 @@ like Tracker.
   });
 
   app.UseAntiforgery();
+  app.MapGet("/health", () => "ok"); // the website asks this before it shows the frame
   app.MapStaticAssets();
   app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
   app.Run();

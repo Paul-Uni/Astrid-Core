@@ -360,6 +360,7 @@ States for every entry (`core-nav` utility):
 ### Content
 
 - H1 in Pixel Heading/M, then `CorePanel`s: void 0.6, cyan 0.2 border, Pixel/Label title, Mono/Data key/value rows (key ice 0.6, value ice).
+- **App not available** (`AppFrame`, any connected app): instead of the frame, one glass panel (`--panel-*`, corner brackets, padding 32/40) in the middle of the content area with a single line in Pixel Heading/S, ice: `<App> is currently out of service`. No reload button: the frame returns by itself.
 - **Activity table** on Security (`ActivityLog`, admins only): Mono/Data, columns when · event · user · from (IP) · location (`Deutschland, Frankfurt am Main`) · device. Header row ice 0.6, time ice 0.7, failures, lockouts and 2FA resets in dusk-pink, detail in brackets ice 0.5. Scrolls sideways if too wide.
 - **Pager:** 15 rows per page; under the table in Mono/Data `← newer · 16–30 of 74 · page 2/5 · older →` (links ice 0.85 with the `core-nav` pink hover, the count ice 0.6, an end that doesn't exist ice 0.3). Hidden when everything fits on one page.
 

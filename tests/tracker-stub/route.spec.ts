@@ -67,6 +67,23 @@ test("admin: Tracker runs in the frame over a WebSocket, a forged name is ignore
   expect(violations).toEqual([]);
 });
 
+test("admin: a box instead of the frame while the app isn't available", async ({ page }) => {
+  await signIn(page, admin.password);
+  const box = page.getByText("Tracker is currently out of service");
+  const frame = page.locator('iframe[title="Tracker"]');
+  // 502 = container stopped, 503 = the app misses a part, 404 = no Caddy (npm run dev)
+  for (const status of [502, 503, 404]) {
+    await page.route("**/core/tracker/app/health", (r) => r.fulfill({ status }));
+    await page.goto("/core/tracker");
+    await expect(box).toBeVisible();
+    await expect(frame).toHaveCount(0);
+    await page.unroute("**/core/tracker/app/health");
+  }
+  // Back again: the frame appears without a reload.
+  await expect(frame).toBeVisible({ timeout: 15_000 });
+  await expect(box).toHaveCount(0);
+});
+
 test("admin: signing out closes the app's live connection", async ({ page }) => {
   await signIn(page, admin.password);
   const closed = new Promise<void>((resolve) =>
