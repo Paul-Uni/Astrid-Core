@@ -7,7 +7,7 @@ import { useScrollStore } from "@/orbit/store/useScrollStore";
 
 const EMAIL = "ponyeikedi@gmail.com";
 const GITHUB = "https://github.com/Paul-Uni";
-const LINKEDIN = "https://www.linkedin.com/in/paul-onyeikedi-2b4b44265/";
+const LINKEDIN = "https://www.linkedin.com/in/paul-onyeikedi-4520a12a0/";
 
 type MobileMenuDialogProps = {
   open: boolean;
