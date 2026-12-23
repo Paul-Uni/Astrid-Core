@@ -1,46 +1,33 @@
 # Pi handoff (phase 3)
 
-Start here when the Raspberry Pi arrives. It says where the project stands,
-what to do on the Pi step by step, and what only you (Paul) can do by hand.
-Written 2026-12-09, master at `49414a4`.
+Start here when the Raspberry Pi arrives. It says what to do on the Pi step by
+step, and what only you (Paul) can do by hand.
 
-> This replaces phases 1, 3 and 6 of `docs/HOSTING.md`. Those were written
-> before Docker: they build with npm on the Pi and run the site with systemd.
-> We now run everything in Docker, so follow this file for the Pi itself and
-> use HOSTING.md for the Cloudflare and legal parts (phases 4, 5, 7, 8).
+None of this has been run on a real Pi yet, so expect a detail or two to differ.
 
 ---
 
 ## 1. Where we are
 
-Everything that can be done without the Pi is done and merged into master.
-
-| What | Where |
-|---|---|
-| Phase 1: own login (password + TOTP 2FA, "trust this device 30 days"), `/core` with sidebar, roles, per-module access, Docker + compose | PR 2, explained in `docs/CORE.md` |
-| `.gitignore` for secrets (`.env`, `data/`, `*.db`) | PR 3 |
-| Phase 2: security headers + per-request CSP, login audit log, 12 gate tests (`npm run test:core`) | PR 4, `docs/CORE.md` section 12 |
-| Readable numeric ids, unique user names, user scripts | PR 5 |
-| `core:reset-2fa` | PR 6 |
-| Your /core redesign (icon rail sidebar, CoreDust), admin view of login activity with country/city | your commits `9aa9db5`, `1fcfa14` |
-| Logo: blue Astrid version, also the favicon | `7df2dfb` |
-
-Checked on master today: `npx tsc --noEmit` and `npx eslint src` show 0 errors.
+The website, the login and Tracker all run in Docker on the PC. How that works
+is in [`CORE.md`](CORE.md) and [`TRACKER.md`](TRACKER.md).
 
 **What does not exist yet:** the Pi itself, the Cloudflare Tunnel, the real
-`.env` for production, and backups. That is all of phase 3.
+`.env` for production, backups, and the Impressum / privacy pages (section 4).
 
 ### How the pieces fit together on the Pi
 
 ```
-visitor ──HTTPS──> Cloudflare ──tunnel (outgoing from the Pi)──> tunnel container ──HTTP──> web container (:3000)
+visitor ──HTTPS──> Cloudflare ──tunnel (outgoing from the Pi)──> tunnel ──> caddy (:80) ──> web (:3000)
                                                                                               │
                                                                                      core-data volume
                                                                                       └─ /data/core.db
 ```
 
 - The **web** container is the whole site (public orbit page + `/core`). It has
-  no open port. Only the tunnel container can talk to it.
+  no open port. Only Caddy talks to it.
+- The **caddy** container hands each request to the website or to Tracker
+  (rules in `Caddyfile`). It has no open port either: only the tunnel reaches it.
 - The **tunnel** container (`cloudflared`) opens an *outgoing* connection to
   Cloudflare. Your FRITZ!Box needs no port forwarding at all.
 - The **setup** container is only started by hand to run the `core:*` scripts
@@ -193,18 +180,25 @@ Use your phone on mobile data, not your WLAN:
 
 ### Step 10. Backups
 
-Only one thing needs backing up: the database. Code is on GitHub, the secret
-is in your password manager.
+Only the databases need backing up. Code is on GitHub, the secret is in your
+password manager.
 
 ```bash
-# one-off copy of the database file to the Pi's home folder
+# copy the database file to the Pi's home folder
+mkdir -p ~/backups
+docker compose stop web
 docker compose run --rm -v ~/backups:/backup setup \
   sh -c 'cp /data/core.db /backup/core-$(date +%F).db'
+docker compose start web
 ```
 
-Copy it off the Pi from time to time (e.g. `scp` to your PC). Stop the web
-container first (`docker compose stop web`) if you want to be 100% sure the
-copy is consistent; at this traffic it hardly matters.
+Stop the website first, as above: while it runs, SQLite keeps the newest changes
+in a second file (`core.db-wal`), and a copy of `core.db` alone would miss them.
+
+If Tracker runs on the Pi too, back up its volume (`tracker-data`) the same way:
+it holds everything you tracked, and `core.db` has none of it.
+
+Copy the backups off the Pi from time to time (e.g. `scp` to your PC).
 
 ### Step 11. Updates later
 
@@ -220,8 +214,22 @@ Your users and logins stay, because they live in the volume, not the image.
 
 ### Step 12. Retire the old hosting
 
-Once the Pi is live: disconnect the repo from Cloudflare Pages/Workers and
-delete `wrangler.jsonc` from the repo. The Worker is already removed.
+Once the Pi is live: check in the Cloudflare dashboard that the repo is no longer
+connected to Pages/Workers, and delete `wrangler.jsonc` from the repo. The Worker
+is already removed.
+
+### Step 13. Add Tracker (optional)
+
+The steps above start the website only; until this step, the Tracker page in
+`/core` only shows an error. Clone the Tracker repo next to the website, set `TRACKER_DIR`
+in `.env` to that folder, and start everything with the extra compose file:
+
+```bash
+docker compose -f compose.yaml -f <Tracker folder>/docs/compose.tracker.yaml --profile tunnel up --build -d
+```
+
+From then on, use both `-f` files in the update commands of step 11 too. What
+each part does: [`TRACKER.md`](TRACKER.md).
 
 ---
 
@@ -231,14 +239,30 @@ delete `wrangler.jsonc` from the repo. The Worker is already removed.
 - Create the SSH key and keep `BETTER_AUTH_SECRET` and the backup codes in
   your password manager.
 - Everything in the Cloudflare dashboard (steps 7 and 8).
-- Decide on Impressum / Datenschutz (HOSTING.md phase 8).
+- Decide on Impressum / Datenschutz (section 4).
 
 A future Claude session can help with every other step, and can review the
 Pi's `docker compose logs` if something fails.
 
 ---
 
-## 4. Open ideas (not needed to go live)
+## 4. Legal pages (Germany), before going live
+
+Not legal advice. For the final text, use a generator (e.g. e-recht24) or ask
+someone who knows.
+
+- **Impressum** (§ 5 DDG): whether a personal CV page needs one is disputed;
+  having one is the safer choice. The catch is that your home address becomes
+  public. Alternatives: an Impressum service or a c/o address.
+- **Datenschutzerklärung:** Cloudflare processes visitors' IP addresses (accept
+  the data processing agreement in the dashboard), and the login log on
+  `/core/security` stores IP and rough location for 180 days. The public page
+  sets no cookies, so it needs no cookie banner.
+- Both as their own pages (e.g. `/impressum`, `/privacy`), linked in the footer.
+
+---
+
+## 5. Open ideas (not needed to go live)
 
 - **Build the image on GitHub Actions** for arm64 and pull it on the Pi, so
   the Pi never builds. Worth it if builds on the Pi feel slow.
@@ -248,5 +272,3 @@ Pi's `docker compose logs` if something fails.
   access** module. Both are new entries in `src/core/modules.ts`.
 - Decide whether to test on a subdomain first (`beta.astridcore.dev`) before
   switching the main domain.
-- Update HOSTING.md phases 1, 3 and 6 to the Docker way, or shorten them to a
-  pointer to this file.

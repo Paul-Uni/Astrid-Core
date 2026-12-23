@@ -84,7 +84,7 @@ public/       icons and static images served as-is (Next.js needs this name; not
   materials/design-kit/  the site's look as plain CSS/HTML for other apps (Tracker, Blazor etc.),
               served at astridcore.dev/materials/design-kit/, see its GUIDE.md
 tests/        Playwright specs and playwright.config.ts
-docs/         DESIGN.md, PRODUCT.md, HOSTING.md, CORE.md, PI-HANDOFF.md and the README screenshot
+docs/         how everything works; docs/README.md says what is where. Also the README screenshot
 ```
 
 ### What's in the root
@@ -103,7 +103,7 @@ Everything left at the top level is there because a tool only looks for it there
 | `postcss.config.mjs` | Tailwind CSS via PostCSS |
 | `wrangler.jsonc` | Old Cloudflare deploy of `./out`; goes away when the Pi takes over |
 | `CLAUDE.md`, `AGENTS.md` | Instructions for coding agents (`next dev` rewrites AGENTS.md) |
-| `.agents/`, `.claude/`, `.impeccable/` | Agent skills and the Impeccable design-review snapshots |
+| `.agents/`, `.claude/` | Agent skills |
 
 ## Related
 

@@ -1,17 +1,26 @@
 # Core: how the private side works
 
-> Learning note, written with the code. Phases 1 and 2 of the self-hosting plan
-> (`docs/HOSTING.md` covers the Pi and Cloudflare side). Each section says
-> **what** it is, **why** it's done this way, and **what the alternatives were**.
+> Learning note, written with the code. Each section says **what** it is, **why** it's done
+> this way, and **what the alternatives were**. Setting up the Pi is in [`PI-HANDOFF.md`](PI-HANDOFF.md),
+> Tracker in [`TRACKER.md`](TRACKER.md).
+
+| You want to know | Section |
+| --- | --- |
+| How a login works, passwords, users | [2](#2-login--password-check--session), [3](#3-the-login-flow-srcappcorelogin--srccorelogin) |
+| Two-factor, lost phone, trusted devices | [4](#4-two-factor-totp) |
+| What stops an attacker | [5](#5-rate-limit-srccoreserverratelimitts), [6](#6-protecting-core-two-locks), [12](#12-phase-2-hardening) |
+| Who sees which page, the `core:*` commands | [7](#7-the-sidebar-and-who-sees-what-srccoremodulests) |
+| Database and secrets | [8](#8-sqlite-datacoredb), [9](#9-secrets-env) |
+| Docker and the tunnel | [10](#10-docker), [11](#11-cloudflare-tunnel-phase-3-when-the-pi-is-here) |
+| What's done and what comes next | [Status](#status) |
 
 ---
 
 ## The big picture
 
 ```
-Browser ──HTTPS──▶ Cloudflare ──tunnel──▶ cloudflared ──▶ web (Next.js server) ──▶ SQLite file
-                   (TLS, DNS)             (container)      (container)            (/data/core.db)
-                                          └──────── docker compose on the Pi ────────┘
+Browser ──HTTPS──▶ Cloudflare ──tunnel──▶ cloudflared ──▶ caddy ──▶ web (Next.js server) ──▶ SQLite file
+                   (TLS, DNS)             └──────────── docker compose on the Pi ───────────┘ (/data/core.db)
 ```
 
 - **Public page (`/`)**: rendered per request since phase 2 (each view gets a fresh CSP nonce, section 12a). Its content is the same for everyone.
@@ -29,7 +38,7 @@ Browser ──HTTPS──▶ Cloudflare ──tunnel──▶ cloudflared ──
 
 **Why not keep static and hide `/core` with JavaScript?** Static files are public: anyone can download them. A check in the browser can be skipped with DevTools. The rule in PRODUCT.md ("nothing private is served before a valid login, checked server-side") needs a server.
 
-**Cost:** `wrangler.jsonc` (Cloudflare Pages deploy of `./out`) no longer matches this branch. It stays until the Pi takes over (phase 4).
+**Cost:** `wrangler.jsonc` (the old Cloudflare deploy of `./out`) no longer works with this setup, because `next build` doesn't write `./out` any more. It goes away when the Pi takes over (phase 4).
 
 ---
 
@@ -125,7 +134,7 @@ The sidebar is data, not hand-written markup:
 
 ```ts
 { id: "projects", label: "Projects", items: [
-  { label: "Astrid", href: "/core/astrid", allow: ["kitty"] },
+  { label: "Notes", href: "/core/notes", icon: "notes", allow: ["kitty"] },
 ] }
 ```
 
@@ -175,6 +184,8 @@ A whole database in **one file**, no database server. Tables (created by `npm ru
 | `BETTER_AUTH_SECRET` | Key that signs cookies and encrypts the 2FA secret. `openssl rand -base64 32`. Changing it signs everyone out and breaks stored 2FA |
 | `BETTER_AUTH_URL` | The site's public address |
 | `CORE_DB_PATH` | Where the SQLite file lives |
+| `CORE_APP_SECRET` | Shared between Caddy and Tracker, so Tracker knows a request came through the login gate ([`TRACKER.md`](TRACKER.md)). `openssl rand -base64 32` |
+| `TRACKER_DIR` | Only with Tracker: the folder of the Tracker repo |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Pi only (phase 3) |
 
 `.env` is gitignored; `.env.example` documents it. Never paste real values into code, commits or chats.
@@ -199,7 +210,7 @@ Hardening in `compose.yaml` and the image:
 | `read_only: true` | The container's filesystem is read-only; only `/data` (database) and two tmpfs scratch dirs are writable |
 | `cap_drop: [ALL]` | Drops all Linux "capabilities" (special kernel privileges). A web server needs none |
 | `no-new-privileges` | Nothing inside can gain more rights later (e.g. via setuid binaries) |
-| no `ports:` on `web` | On the Pi, nothing on your network can reach the server directly; only Caddy can (`http://web:3000`), and only the tunnel reaches Caddy (section 13) |
+| no `ports:` on `web` | On the Pi, nothing on your network can reach the server directly; only Caddy can (`http://web:3000`), and only the tunnel reaches Caddy |
 | volume `core-data` | The database survives rebuilds and updates |
 
 Commands:
@@ -252,7 +263,7 @@ HSTS and `upgrade-insecure-requests` are only sent when `BETTER_AUTH_URL` starts
 - *Dev mode* additionally allows `eval` (React's error overlay needs it) and the hot-reload websocket.
 - *Alternatives:* a CSP with `'unsafe-inline'` scripts (keeps the page static, but then the CSP barely stops XSS), or hashes/SRI (experimental in Next 16, and Next's inline scripts change per page).
 
-**TLS versions (1.0/1.1 off)** are not set here. TLS ends at Cloudflare, so it's a dashboard switch: SSL/TLS → Edge Certificates → Minimum TLS Version 1.2, TLS 1.3 on (`docs/HOSTING.md`, phase 4). The tunnel between the Pi and Cloudflare always uses TLS 1.3 anyway.
+**TLS versions (1.0/1.1 off)** are not set here. TLS ends at Cloudflare, so it's a dashboard switch: SSL/TLS → Edge Certificates → Minimum TLS Version 1.2, TLS 1.3 on ([`PI-HANDOFF.md`](PI-HANDOFF.md), step 8). The tunnel between the Pi and Cloudflare always uses TLS 1.3 anyway.
 
 ### 12b. Audit log (`src/core/server/audit.ts`)
 
@@ -266,6 +277,7 @@ A table `audit_log` in the same SQLite file. One row per event: time, event, use
 | `code_fail` | Wrong 2FA or backup code |
 | `locked_out` | The rate limit stopped an attempt |
 | `logout`, `2fa_on` | Signing out, turning 2FA on |
+| `2fa_reset` | 2FA turned off with `core:reset-2fa` on the command line |
 
 - **Shown on `/core/security`, to admins only** (Paul, Dec 2026). It lists every account's logins and failed attempts, so you can spot someone guessing; members don't see the panel. 15 rows per page, newest first (`← newer` / `older →`, the page number is in the address: `?page=2`).
 - **Location, "Deutschland, Frankfurt am Main".** Where does it come from? Not from a lookup service we call: Cloudflare already knows roughly where each visitor's IP is (it has its own IP-location database) and can pass that along as request headers. `cf-ipcountry` (a two-letter code like `DE`) comes with IP geolocation, which is on by default. The city (`cf-ipcity`) needs one switch in the Cloudflare dashboard: **Rules → Settings → Managed Transforms → "Add visitor location headers"**. The app stores the country code and city when the event happens (an IP's location can change later), and the page turns the code into the German name with the browser-standard `Intl.DisplayNames` (`DE` → `Deutschland`). Why this way: no extra account or database file to keep updated, no data sent anywhere new, and only country + city are kept (Cloudflare also offers coordinates and postal code; we ignore them). IP locations are approximate: a mobile network or VPN can show a city far away. On `npm run dev` there is no Cloudflare in front, so the column shows `-`.
@@ -299,62 +311,9 @@ Run it on Windows: `npm run test:core`. To test the Docker container instead, st
 
 ## 13. Apps inside /core: Tracker behind Caddy
 
-Tracker (CAstrid.Web, a Blazor Server app) is its own program in its own container. Astrid-Core shows it in a frame at `/core/tracker`, so the sidebar, login and 2FA exist only once.
+Tracker is its own program in its own containers. The website shows it in a frame at `/core/tracker`, so the sidebar, login and 2FA exist only once. **Caddy**, a small web server between the tunnel and everything else, sends each request to the right program, and asks the website's gate before anything reaches Tracker.
 
-**Who does what.** Caddy is a small web server that sits between the tunnel and everything else (`Caddyfile`, about 40 lines with comments).
-
-```
-Cloudflare Tunnel → caddy:80 ─┬─ /core/tracker/app/*  → asks web:3000/core/gate/tracker, then → tracker-web:8080
-                              └─ everything else      → web:3000 (the website, as before)
-```
-
-1. The browser opens `/core/tracker`. That's a normal Next page: `requireAccess()`, then an `<iframe src="/core/tracker/app/">`.
-2. Every request inside the frame goes to `/core/tracker/app/...`. Caddy first asks Next "may this browser in?" (`forward_auth` → `/core/gate/tracker`, `src/app/(core)/core/gate/[app]/route.ts`). Next checks the session and `canSee()` with the `Tracker` entry in `modules.ts` (marked `app: true`).
-3. Next says 200 plus `X-Core-User: <name>`, or 401/404. On 200, Caddy forwards the request to Tracker with that name and the shared secret `CORE_APP_SECRET`. Otherwise the browser gets Next's answer and Tracker never sees the request.
-4. Tracker only believes `X-Core-User` when `X-Core-Secret` matches. Without it: 403. Its pages send their own CSP with `frame-ancestors 'self'`.
-
-Next never carries Tracker's traffic, so its CSP, `X-Frame-Options` and matcher don't get in the way. `proxy.ts` is unchanged.
-
-### 13a. What the spike found (10 Dec 2026)
-
-Tested with a bare Blazor Server stub (`tests/tracker-stub/`) behind Caddy 2.10.2 and the production Next build.
-
-| Check | Result |
-| --- | --- |
-| Tracker shows in the frame, no CSP errors | ✅ |
-| Blazor's live connection is a real WebSocket (status 101), no long polling | ✅ after fix 2 below |
-| A click inside Tracker reaches the screen | ✅ 1.3 ms median on one machine. From a phone over the tunnel: still to check on the Pi |
-| A forged `X-Core-User` from the browser is ignored | ✅ after fix 1 below |
-| Signed out: `/core/tracker/app/` → `/login` | ✅ |
-| Member without access: 404 on `/core/tracker` and on the app | ✅ |
-| `/core/gate/tracker` from outside → 404 | ✅ |
-| Tracker without the secret (another container) → 403 | ✅ |
-| Signing out in the shell closes Tracker's live connection | ✅ the page leaves, so the frame and its WebSocket close |
-| Clicks in the frame keep the 30-minute idle timer alive | ✅ the stub posts `core:activity`, `IdleGuard` counts it |
-
-Three things that were wrong in the first sketch, and are fixed in the `Caddyfile`:
-
-1. **Caddy reorders directives.** Written plainly, Caddy runs `forward_auth` *before* `request_header -X-Core-User`, so it deleted the name Next had just vouched for, and Tracker saw nobody. Wrapping the steps in `route { }` keeps them in the written order.
-2. **WebSocket through `forward_auth`.** The browser's WebSocket request carries `Upgrade: websocket`. Caddy copied that into its question to Next, tried to open a WebSocket to Next, Next hung up, the browser got a 502, and Blazor *silently* fell back to long polling. It still worked, which is why it's easy to miss. `header_up -Connection` and `header_up -Upgrade` make the question a plain request. The test checks for this.
-3. **Caddy needs one privilege.** With `cap_drop: [ALL]` the Caddy image doesn't even start ("operation not permitted"): its program file asks for `NET_BIND_SERVICE`. `compose.yaml` gives it back that one.
-
-Two things for CAstrid.Web to copy from the stub:
-
-- `color-scheme: dark` on `:root`. Without it the browser paints the frame **white** behind the app's transparent page, because the shell is dark and the frame isn't.
-- Path base `/core/tracker/app` (`UsePathBase` + `<base href="/core/tracker/app/">`), the secret check, the user from `X-Core-User`, the CSP, and the `core:activity` message. All in `tests/tracker-stub/Program.cs` and `Components/App.razor`, about 40 lines.
-
-**Known gap, accepted.** The check happens when a request starts. Blazor's WebSocket stays open, so if the session ends *somewhere else* (signed out in another tab, user deleted), an already open Tracker keeps working until the frame reloads. The shell's next keep-alive ping (at most 4 minutes of activity) sends that tab to `/login`, which closes it. Fine for a household; a fortress would re-check inside Tracker.
-
-**Later: the MAUI app.** It has no browser session, so it will get its own Caddy block for `/core/tracker/api/*` without `forward_auth`, and the Api checks a per-device token. The block is already in the `Caddyfile` as a comment; keep that path free in Next.
-
-### 13b. Try it on your PC
-
-```bash
-# .env needs CORE_APP_SECRET (openssl rand -base64 32)
-docker compose -f compose.yaml -f compose.local.yaml -f tests/tracker-stub/compose.yaml up --build
-```
-
-Open http://localhost:3000/core/tracker as an admin. Checks: `tests/tracker-stub/README.md`.
+How that works, what we learned building it, and the commands: [`TRACKER.md`](TRACKER.md).
 
 ---
 
@@ -362,8 +321,8 @@ Open http://localhost:3000/core/tracker as an admin. Checks: `tests/tracker-stub
 
 | Phase | What | State |
 | --- | --- | --- |
-| 1 | Server mode, password-only multi-user login + 2FA + trusted devices, `/core` + sidebar, Docker | ✅ done, tested locally and in Docker |
+| 1 | Server mode, password-only multi-user login + 2FA + trusted devices, `/core` + sidebar, Docker | ✅ done |
 | 2 | Security headers + CSP, login audit log, Playwright tests for the gate | ✅ done (section 12) |
-| Apps | Caddy in front, Tracker in a frame at `/core/tracker` | ✅ spike done with a stub (section 13); CAstrid.Web next |
-| 3 | Pi setup, tunnel on `beta.astridcore.dev`, GitHub Actions → arm64 image | next, when the Pi arrives |
-| 4 | Switch `astridcore.dev` to the Pi, retire Cloudflare Pages | after 3 |
+| Apps | Caddy in front, Tracker in a frame at `/core/tracker` | ✅ runs in Docker on the PC ([`TRACKER.md`](TRACKER.md)) |
+| 3 | Pi setup and tunnel ([`PI-HANDOFF.md`](PI-HANDOFF.md)) | next, when the Pi arrives |
+| 4 | Switch `astridcore.dev` to the Pi, remove `wrangler.jsonc` | after 3 |
