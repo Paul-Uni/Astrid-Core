@@ -184,8 +184,7 @@ A whole database in **one file**, no database server. Tables (created by `npm ru
 | `BETTER_AUTH_SECRET` | Key that signs cookies and encrypts the 2FA secret. `openssl rand -base64 32`. Changing it signs everyone out and breaks stored 2FA |
 | `BETTER_AUTH_URL` | The site's public address |
 | `CORE_DB_PATH` | Where the SQLite file lives |
-| `CORE_APP_SECRET` | Shared between Caddy and Tracker, so Tracker knows a request came through the login gate ([`TRACKER.md`](TRACKER.md)). `openssl rand -base64 32` |
-| `TRACKER_DIR` | Only with Tracker: the folder of the Tracker repo |
+| `CORE_APP_SECRET` | Shared between Caddy and Tracker, so Tracker knows a request came through the login gate ([`TRACKER.md`](TRACKER.md)). Tracker's own `.env` has the same value. `openssl rand -base64 32` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Pi only (phase 3) |
 
 `.env` is gitignored; `.env.example` documents it. Never paste real values into code, commits or chats.
@@ -216,6 +215,7 @@ Hardening in `compose.yaml` and the image:
 Commands:
 
 ```bash
+docker network create astrid-core-apps                           # once per computer: shared with the apps
 docker compose run --rm setup                                    # database tables + list users
 docker compose run --rm setup npm run core:add paul admin   # add user paul (core:password, core:role, core:delete work the same way)
 docker compose -f compose.yaml -f compose.local.yaml up --build  # local test: http://localhost:3000
@@ -311,7 +311,7 @@ Run it on Windows: `npm run test:core`. To test the Docker container instead, st
 
 ## 13. Apps inside /core: Tracker behind Caddy
 
-Tracker is its own program in its own containers. The website shows it in a frame at `/core/tracker`, so the sidebar, login and 2FA exist only once. **Caddy**, a small web server between the tunnel and everything else, sends each request to the right program, and asks the website's gate before anything reaches Tracker.
+Tracker is its own program in its own Docker group, started from its own folder. The website shows it in a frame at `/core/tracker`, so the sidebar, login and 2FA exist only once. **Caddy**, a small web server between the tunnel and everything else, sends each request to the right program, and asks the website's gate before anything reaches Tracker.
 
 How that works, what we learned building it, and the commands: [`TRACKER.md`](TRACKER.md).
 

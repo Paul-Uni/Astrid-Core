@@ -50,8 +50,8 @@ sits inside the website, and how to run it), [`DESIGN.md`](DESIGN.md) (look and 
 
 ## 2. Where things live
 
-Two repositories. The website repo is the "house": it decides who gets in and runs everything.
-The Tracker repo is one "room": its own code, its own data, brought in by one compose file.
+Two repositories. The website repo is the "house": it decides who gets in.
+The Tracker repo is one "room": its own code, its own data, its own Docker group.
 
 ```mermaid
 flowchart LR
@@ -78,7 +78,7 @@ flowchart LR
     tweb["Tracker.Web<br/>hosts the screens<br/>in a browser"]
     tapp["Tracker.App<br/>hosts the screens on<br/>Android / Windows"]
     tapi["Tracker.Api<br/>backend + tracker.db"]
-    tcompose["docs/compose.tracker.yaml<br/>adds tracker-web + tracker-api<br/>to the website's Docker"]
+    tcompose["compose.yaml · .env<br/>runs tracker-web + tracker-api<br/>as their own Docker group"]
     ttests["tests/<br/>Api, Core, UI tests"]
     tui --> tcore
     tweb --> tui
@@ -88,7 +88,7 @@ flowchart LR
     tapp -.->|HTTP| tapi
   end
 
-  run -->|"-f … compose.tracker.yaml<br/>(TRACKER_DIR in .env)"| tcompose
+  run -.->|"Caddy, over the shared network<br/>astrid-core-apps"| tcompose
   pub -.->|design kit CSS| tweb
 ```
 
@@ -102,12 +102,14 @@ everything under `/core`.
 
 ## 3. How the website and Tracker stay apart
 
-Tracker appears *inside* the website, but it's a separate program that the website never runs or
+Tracker appears *inside* the website, but it's a separate program that the website never starts or
 imports. In short:
 
 - **A frame:** `/core/tracker` is a website page with a window (iframe) in it that shows Tracker.
 - **A doorman:** Caddy sends each request to the right program, and asks the website's login gate
   before anything reaches Tracker.
+- **Separate Docker groups:** each repo starts, updates and stops its own containers. They share one
+  Docker network, and only Caddy and Tracker's web part are on it.
 - **Separate data:** the website keeps `core.db` (accounts), Tracker keeps `tracker.db` (items).
   The user name is the only link.
 

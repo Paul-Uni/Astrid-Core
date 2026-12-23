@@ -14,6 +14,7 @@
 
 	# Later: the MAUI app talks to the Tracker Api here, with its own device
 	# token and without a browser session. Keep this path free in Next.
+	# (tracker-api then has to join the astrid-core-apps network, too.)
 	# handle /core/tracker/api/* {
 	# 	reverse_proxy tracker-api:8080
 	# }

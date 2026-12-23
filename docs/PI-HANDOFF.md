@@ -71,6 +71,12 @@ sudo usermod -aG docker $USER     # lets you run docker without sudo
 docker version && docker compose version
 ```
 
+Then create the network that the website and its apps share. The website needs it even without any app:
+
+```bash
+docker network create astrid-core-apps
+```
+
 The official script installs Docker and the compose plugin for arm64.
 No Node.js on the Pi is needed: Node lives inside the image.
 
@@ -195,7 +201,7 @@ docker compose start web
 Stop the website first, as above: while it runs, SQLite keeps the newest changes
 in a second file (`core.db-wal`), and a copy of `core.db` alone would miss them.
 
-If Tracker runs on the Pi too, back up its volume (`tracker-data`) the same way:
+If Tracker runs on the Pi too, back up its volume (`tracker_tracker-data`) the same way:
 it holds everything you tracked, and `core.db` has none of it.
 
 Copy the backups off the Pi from time to time (e.g. `scp` to your PC).
@@ -220,16 +226,20 @@ is already removed.
 
 ### Step 13. Add Tracker (optional)
 
-The steps above start the website only; until this step, the Tracker page in
-`/core` only shows an error. Clone the Tracker repo next to the website, set `TRACKER_DIR`
-in `.env` to that folder, and start everything with the extra compose file:
+The steps above start the website only; until this step, the Tracker page in `/core` says "Tracker is
+currently out of service". Tracker is its own Docker group with its own folder:
 
-```bash
-docker compose -f compose.yaml -f <Tracker folder>/docs/compose.tracker.yaml --profile tunnel up --build -d
-```
+1. Clone the Tracker repo next to the website, for example to `/srv/tracker`.
+2. In that folder, `cp .env.example .env`, `chmod 600 .env`, and fill in `CORE_APP_SECRET` with the same
+   value as in the website's `.env`.
+3. Still in that folder:
 
-From then on, use both `-f` files in the update commands of step 11 too. What
-each part does: [`TRACKER.md`](TRACKER.md).
+   ```bash
+   docker compose up --build -d
+   ```
+
+To update Tracker later, run `git pull --ff-only` and the same command there. The website's update
+commands (step 11) stay as they are. What each part does: [`TRACKER.md`](TRACKER.md).
 
 ---
 

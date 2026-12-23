@@ -8,6 +8,11 @@
 #
 # The tunnel talks to Caddy, and Caddy hands each request to the website or to
 # an app (Tracker). Rules: ./Caddyfile.
+#
+# Apps are not in this file. Each one is its own Docker group, started from its
+# own folder, and meets Caddy on the shared network `astrid-core-apps`. Create
+# that once per computer, or nothing here starts:
+#   docker network create astrid-core-apps
 
 services:
   web:
@@ -35,6 +40,9 @@ services:
       CORE_APP_SECRET: ${CORE_APP_SECRET:?set CORE_APP_SECRET in .env}   # Caddy → apps, proves the request came through the gate
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      - default                # to web and the tunnel
+      - apps                   # to the connected apps (tracker-web)
     depends_on:
       - web
     # No `ports:` either: only the tunnel reaches Caddy (caddy:80).
@@ -74,6 +82,11 @@ services:
     stdin_open: true
     tty: true
     profiles: [tools]
+
+networks:
+  apps:
+    name: astrid-core-apps     # belongs to no group, so website and apps start and stop on their own
+    external: true
 
 volumes:
   core-data:   # the SQLite file lives here and survives rebuilds/updates

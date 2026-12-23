@@ -19,6 +19,8 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 - The frame loads `/core/notes/app/`. **Caddy** first asks the website "may this person in?".
 - If yes, Caddy passes the request to your app, together with the user's name.
 - So your app needs **no login of its own**.
+- The app is its **own Docker group**, started from its own folder. It meets Caddy on the shared Docker
+  network `astrid-core-apps`. The website doesn't build or start it, and keeps running without it.
 
 # Section 1: the website's side
 
@@ -26,9 +28,6 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 
 ## Step 1: add it to the website
 
-- [ ] **`.env`**: add the app's folder, with forward slashes: `NOTES_DIR=C:/path/to/notes`
-      (the folder with the app's `Dockerfile`).
-      `CORE_APP_SECRET` is already there, and all apps share it.
 - [ ] **`src/core/modules.ts`**: add a line under Tracker. No `allow` means only admins see it.
 
   ```ts
@@ -56,10 +55,16 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 
 - [ ] Stop `npm run dev` if it's running. It uses the same port, and without Caddy the frame stays
       broken.
-- [ ] From the website folder, start everything. Every app adds one more `-f`:
+- [ ] In the app's folder, start the app:
 
   ```powershell
-  docker compose -f compose.yaml -f compose.local.yaml -f C:/Users/paulo/local/CAstrid/Code/docs/compose.tracker.yaml -f C:/path/to/notes/docs/compose.notes.yaml up --build -d
+  docker compose up --build -d
+  ```
+
+- [ ] In the website folder, rebuild the website, because it got a new page:
+
+  ```powershell
+  docker compose -f compose.yaml -f compose.local.yaml up --build -d
   ```
 
 - [ ] Restart Caddy. It only reads the `Caddyfile` when it starts:
@@ -78,7 +83,7 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 
 | Problem | Look at |
 |---|---|
-| "Notes is currently out of service" | `/core/notes/app/health` has to answer 200. Open it in the browser: 502 = the app isn't running, isn't on port 8080 or has another name than `notes-web`; 403 = not the same `CORE_APP_SECRET`; 404 = no `/health` in the app, or the name after `/core/gate/` in the `Caddyfile` |
+| "Notes is currently out of service" | `/core/notes/app/health` has to answer 200. Open it in the browser: 502 = the app isn't running, isn't on port 8080, isn't on the `astrid-core-apps` network or has another name than `notes-web`; 403 = not the same `CORE_APP_SECRET`; 404 = no `/health` in the app, or the name after `/core/gate/` in the `Caddyfile` |
 | 404 in the frame | `app: true` in `modules.ts`, or the name after `/core/gate/` in the `Caddyfile` |
 | 403 in the frame | The app and Caddy don't have the same `CORE_APP_SECRET` |
 | Page loads without styles or scripts | The app doesn't use the `/core/notes/app/` prefix |
@@ -277,32 +282,47 @@ private data out of the answer.
   ENTRYPOINT ["dotnet", "Notes.dll"]
   ```
 
-- [ ] Next to it, a `.dockerignore` with two lines: `bin/` and `obj/`.
+- [ ] Next to it, a `.dockerignore` with three lines: `bin/`, `obj/` and `.env`.
 
-## Step 7: `docs/compose.notes.yaml`
+## Step 7: `compose.yaml` and `.env`
 
-- [ ] This file tells Docker how to run the app next to the website:
+- [ ] Next to the `Dockerfile`, a `compose.yaml`. It makes the app its own Docker group:
 
   ```yaml
+  name: notes
+
   services:
     notes-web:
-      build: ${NOTES_DIR:?set NOTES_DIR in .env}
+      build: .
       environment:
         CORE_APP_SECRET: ${CORE_APP_SECRET:?set CORE_APP_SECRET in .env}
         APP_PATH_BASE: /core/notes/app
         KEYS_DIR: /data/keys
       volumes:
         - notes-data:/data      # keys, and your database file if you have one
+      networks: [default, apps]
       read_only: true
       tmpfs: [/tmp]
       cap_drop: [ALL]
       security_opt: ["no-new-privileges:true"]
       restart: unless-stopped
 
+  networks:
+    apps:
+      name: astrid-core-apps    # shared with the website's Caddy
+      external: true            # already exists, this group only joins it
+
   volumes:
     notes-data:
   ```
 
+- [ ] Next to it, a `.env` with `CORE_APP_SECRET=` and the same value as in the website's `.env`.
+      Add `.env` to `.gitignore` and `.dockerignore`.
+- [ ] Keep the service name `notes-web`. All apps share the network, so every name on it has to be
+      different. Never call it just `web`: that's the website's name, and Caddy could send the
+      website's requests to your app.
+- [ ] Only the container that Caddy talks to joins `apps`. An API or a database container leaves out the
+      `networks:` line, so it stays private to the group.
 - [ ] Leave out `ports:`. Only Caddy should be able to reach the app.
 - [ ] A SQLite file goes in `/data`, for example `Data Source=/data/notes.db`. Everything outside
       `/data` and `/tmp` is read-only.
@@ -319,7 +339,7 @@ private data out of the answer.
 
 - **Only connect apps you trust.** The app shares the website's address, so its code could act as you
   in `/core`, and it receives your login cookie.
-- **Back up its data too.** Each app has its own Docker volume (`notes-data`).
+- **Back up its data too.** Each app has its own Docker volume (`notes_notes-data`).
 
 ## Why this way and not another?
 

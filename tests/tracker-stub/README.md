@@ -15,6 +15,9 @@ What CAstrid.Web should copy from it:
 
 ## Run it
 
+Stop the real Tracker first (`docker compose -p tracker stop`). Both answer to the name `tracker-web`, so
+Caddy would switch between them.
+
 ```bash
 # .env needs CORE_APP_SECRET (openssl rand -base64 32)
 docker compose -f compose.yaml -f compose.local.yaml -f tests/tracker-stub/compose.yaml up --build

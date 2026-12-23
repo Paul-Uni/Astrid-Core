@@ -12,8 +12,8 @@ Two folders are involved:
 | `C:\Users\paulo\local\Projects\Astrid_Core` | the website (this repo) |
 | `C:\Users\paulo\local\CAstrid\Code` | the Tracker repo (`Tracker.slnx`) |
 
-You always run Docker **from the website folder**. The Tracker repo only supplies one extra
-compose file (`docs/compose.tracker.yaml`) and its source code.
+Each folder is its own **Docker group** with its own `compose.yaml`. You start, update and stop each
+one from its own folder, and neither needs the other to run.
 
 ---
 
@@ -34,7 +34,20 @@ Browser ──> Caddy (localhost:3000) ──┬──> web (Next.js, the websit
 On the Pi it's the same picture, with the Cloudflare Tunnel in front of Caddy instead of
 `localhost:3000`.
 
-Four containers, each a small separate computer that Docker runs:
+Four containers, each a small separate computer that Docker runs, in two groups:
+
+| Group | Started from | Containers |
+|---|---|---|
+| `astrid_core` | the website folder | `caddy`, `web` |
+| `tracker` | the Tracker folder | `tracker-web`, `tracker-api` |
+
+**How the groups reach each other.** Containers only see each other when they're on the same Docker
+network. Each group has a private one. A third network, `astrid-core-apps`, is shared, and only
+`caddy` and `tracker-web` are on it. So Caddy can reach Tracker's pages, but not `tracker-api` or
+the database, and Tracker can't reach `web` directly. The network belongs to neither group, so
+stopping one never takes it away from the other.
+
+What each container does:
 
 - **caddy**: the front door. The only container with a port open to your PC (`127.0.0.1:3000`).
   It decides where each request goes (rules in `Caddyfile`, about 50 lines with comments).
@@ -60,7 +73,7 @@ Four containers, each a small separate computer that Docker runs:
    `Tracker` entry in `src/core/modules.ts` (marked `app: true`). Not signed in or not allowed:
    you get bounced, and Tracker is never contacted.
 3. If the gate says yes, it also says who you are (`X-Core-User: paul`). Caddy adds the shared
-   secret (`X-Core-Secret` = `CORE_APP_SECRET` from `.env`) and passes the request on to
+   secret (`X-Core-Secret` = `CORE_APP_SECRET`, the same value in both `.env` files) and passes the request on to
    `tracker-web`.
 4. `tracker-web` refuses anything without the right secret (403). That's how it knows the request
    came through the gate and not from somewhere else. Tracker has no login of its own: the website
@@ -86,8 +99,11 @@ being framed, and the website does (`frame-ancestors 'none'`, `X-Frame-Options: 
 `src/core/server/securityHeaders.ts`). Tracker instead says "only my own site may frame me"
 (`frame-ancestors 'self'` in `Tracker.Web/Hosting/CoreHosting.cs`).
 
-**You stay signed in while using Tracker.** The two pages can't reach into each other's code. They
-exchange one message: Tracker sends `{ type: "core:activity" }` while you use it
+**Tracker has to be trusted.** Because both live at the same address, the browser doesn't wall them off
+from each other: Tracker's code could reach into the website's page and act as you in `/core`, and
+Tracker's server receives your login cookie. So only connect apps you trust.
+
+**You stay signed in while using Tracker.** The two only exchange one message: Tracker sends `{ type: "core:activity" }` while you use it
 (`Tracker.UI/wwwroot/js/core-activity.js`), and the website's `src/core/ui/IdleGuard.tsx` counts
 that as activity, so the 30-minute idle sign-out doesn't kick you out mid-work.
 
@@ -96,7 +112,7 @@ One setting tells them apart:
 
 | | Framed (inside the website) | Standalone (MAUI app, local dev) |
 |---|---|---|
-| Set by | `TRACKER_FRAMED: "true"` in `compose.tracker.yaml` | not set |
+| Set by | `TRACKER_FRAMED: "true"` in Tracker's `compose.yaml` | not set |
 | Background | transparent; the website's shell shows through (`ac--framed`) | own sky and dust |
 | Design kit | loaded live from the website's `/materials/design-kit/` | bundled copy |
 | Who you are | the name from `X-Core-User` | the API's dev user (for now) |
@@ -107,12 +123,12 @@ Code: `Tracker.UI/Services/CoreUserSource.cs` (`TrackerHostOptions`),
 
 ## 4. The data
 
-Two databases, side by side in the same Docker setup:
+Two databases, one in each Docker group:
 
 | Database | Owner | Docker volume (on the PC) | Holds |
 |---|---|---|---|
 | `core.db` | `web` (the website) | `astrid_core_core-data` | accounts, passwords, 2FA, sessions, audit log |
-| `tracker.db` | `tracker-api` | `astrid_core_tracker-data` | Tracker users, categories, items |
+| `tracker.db` | `tracker-api` | `tracker_tracker-data` | Tracker users, categories, items |
 
 They're kept apart on purpose: Tracker can never read a password hash, and you can reset or back
 up Tracker without touching logins.
@@ -131,6 +147,9 @@ Things to know:
   back under the same name, their data is still there.
 - Renaming isn't supported: a new name is a new, empty Tracker user.
 - Back up **both** volumes. Copying only `core-data` loses everything tracked.
+- Until 23 Dec 2026 Tracker was part of the website's group, with its data in
+  `astrid_core_tracker-data`. That was copied to `tracker_tracker-data`. The old volume is still
+  there as a backup, but nothing uses it anymore.
 
 ### The web version and the MAUI app have separate data for now
 
@@ -160,26 +179,36 @@ Already done on this PC. You need it again on a new one.
 
 1. **Docker Desktop**, and WSL (`wsl --install` as admin, then restart). Docker Desktop runs Linux
    containers inside WSL, so without it the Docker engine never starts.
-2. Two lines in the website's `.env`:
+2. The shared network, once per computer. Without it neither group starts:
 
-   | Key | Value |
-   |---|---|
-   | `TRACKER_DIR` | the Tracker folder, e.g. `C:/Users/paulo/local/CAstrid/Code`. Forward slashes, also on Windows. Docker builds the Tracker images from it |
-   | `CORE_APP_SECRET` | `openssl rand -base64 32`. Caddy and both Tracker containers read the same line |
+   ```powershell
+   docker network create astrid-core-apps
+   ```
+
+3. `CORE_APP_SECRET` in **both** `.env` files, with the same value (`openssl rand -base64 32`).
+   Caddy sends it and Tracker checks it. Each folder has a `.env.example` to copy.
 
 ## 6. First time only
 
-**Start everything** (from the website folder):
+**Start the website**, in the website folder:
 
 ```powershell
-docker compose -f compose.yaml -f compose.local.yaml -f C:/Users/paulo/local/CAstrid/Code/docs/compose.tracker.yaml up --build -d
+docker compose -f compose.yaml -f compose.local.yaml up --build -d
 ```
 
-- `-f` lists the compose files; they're merged in order. `compose.yaml` = web + caddy,
-  `compose.local.yaml` = opens `localhost:3000`, `compose.tracker.yaml` = the two Tracker containers.
+**Start Tracker**, in the Tracker folder:
+
+```powershell
+docker compose up --build -d
+```
+
+The order doesn't matter.
+
+- `-f` lists the compose files, merged in order. `compose.yaml` = web + caddy, `compose.local.yaml` =
+  opens `localhost:3000`. Tracker has a single `compose.yaml`, which Docker finds by itself.
 - `--build` rebuilds images from the current code. `-d` runs in the background.
 
-**Create your user.** The Docker website has its own database, separate from `data/core.db` on your
+**Create your user** (in the website folder). The Docker website has its own database, separate from `data/core.db` on your
 PC. It starts empty, so create the tables and your admin account once:
 
 ```powershell
@@ -203,34 +232,36 @@ Then open http://localhost:3000/login, sign in, and click **Tracker** in the sid
 Whenever you've changed Tracker code and want to see it inside the website:
 
 1. In the Tracker repo: make sure it builds and the tests pass (`dotnet build`, `dotnet test`).
-2. In the **website** folder, rebuild only the Tracker containers:
+2. In the **Tracker** folder:
 
    ```powershell
-   docker compose -f compose.yaml -f compose.local.yaml -f C:/Users/paulo/local/CAstrid/Code/docs/compose.tracker.yaml up --build -d tracker-web tracker-api
+   docker compose up --build -d
    ```
 
-   Docker rebuilds the images from whatever is in the Tracker folder right now (committed or
-   not) and swaps the running containers. The database volume stays, so your data survives.
+   Docker rebuilds the images from whatever is in the folder right now (committed or not) and swaps
+   the running containers. The website keeps running, and the database volume stays, so your data
+   survives.
 3. Reload http://localhost:3000/core/tracker.
 
 Database changes (new EF Core migrations) need nothing extra: `tracker-api` applies them when it
 starts. A migration that deletes columns deletes that data too, so be careful with those.
 
-**On the Pi** it's the same idea: `git pull` in the Tracker folder there, then the same
-`up --build -d` with `--profile tunnel` and without `compose.local.yaml`.
+**On the Pi** it's the same: `git pull` in the Tracker folder there, then `docker compose up --build -d`.
 
-**Tracker on and off** (the website keeps running, the data stays). Works from any folder:
+**Tracker on and off** (the website keeps running, the data stays), in the Tracker folder:
 
 ```powershell
-docker stop astrid_core-tracker-web-1 astrid_core-tracker-api-1
+docker compose stop
 ```
 
 ```powershell
-docker start astrid_core-tracker-web-1 astrid_core-tracker-api-1
+docker compose start
 ```
+
+From any other folder, name the group: `docker compose -p tracker stop`.
 
 While it's off, `/core/tracker` shows "Tracker is currently out of service". The frame comes back by
-itself about 10 seconds after the start. Without `docker stop`, the containers start again whenever
+itself about 10 seconds after the start. Without that `stop`, the containers start again whenever
 Docker Desktop starts (`restart: unless-stopped`), so Tracker can be running although you never
 started it that day.
 
@@ -238,15 +269,22 @@ started it that day.
 moves to `localhost:3001` while Docker holds 3000; it has no Caddy, so Tracker is always out of
 service there.
 
-**Stop everything:** the same command with `down` instead of `up ...`. Add `-v` only if you want to
-**delete the databases** too.
+**Remove the containers:** `docker compose down` in the Tracker folder, or
+`docker compose -f compose.yaml -f compose.local.yaml down` in the website folder. Each only touches its
+own group, and the data stays. Add `-v` only if you want to **delete that group's database** too.
 
 ## 8. When something is wrong
 
-Look at the logs first:
+Look at the logs first. Tracker's, in the Tracker folder:
 
 ```powershell
-docker compose -f compose.yaml -f compose.local.yaml -f C:/Users/paulo/local/CAstrid/Code/docs/compose.tracker.yaml logs -f tracker-web tracker-api
+docker compose logs -f
+```
+
+The website's, in the website folder:
+
+```powershell
+docker compose logs -f web caddy
 ```
 
 | What you see | What it means |
@@ -254,6 +292,8 @@ docker compose -f compose.yaml -f compose.local.yaml -f C:/Users/paulo/local/CAs
 | `/login` shows "A server error occurred" | The tables are missing: `docker compose logs web` then says `Database schema mismatch ... Missing tables user, session, ...`. Run `docker compose run --rm setup`, then restart `web` |
 | `no such table: user` while building the website | Some code asks the database while its file is being loaded. In Docker the build starts with an empty database. Run the query the first time it's needed instead, like `src/core/server/audit.ts` does |
 | "Tracker is currently out of service" | `docker ps` doesn't list both Tracker containers, `tracker-web` can't reach `tracker-api`, `CORE_APP_SECRET` isn't the same for Caddy and Tracker, or the Tracker image is older than its `/health` address (rebuild it) |
+| `network astrid-core-apps declared as external, but could not be found` | The shared network is missing on this computer: `docker network create astrid-core-apps` |
+| Tracker shows, but no button does anything | `blazor.web.js` is missing in the image (404 in the browser's network tab). `RequiresAspNetWebAssets` in `Tracker.Web.csproj` has to stay: Docker restores the packages before it copies the pages, and without that line .NET thinks the script isn't needed |
 | 403 inside the frame | `CORE_APP_SECRET` isn't the same for Caddy and Tracker |
 | The frame is white | `color-scheme: dark` is missing on `:root` in Tracker, so the browser paints its own white background |
 | Everything reacts slowly in Tracker | The live connection may have fallen back to long polling, see lesson 2 below |
