@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { totp } from "./totp";
 import { TEST_USERS } from "./users";
@@ -13,6 +13,17 @@ test.describe.configure({ mode: "serial" });
 const { admin, member } = TEST_USERS;
 let secret = "";
 let backupCode = "";
+let secondBackupCode = "";
+
+/** Run a core: script against the test database, like on the command line. */
+function script(name: string, args: string[], input: string) {
+  const res = spawnSync("node", ["--import", "tsx", `scripts/${name}.ts`, ...args], {
+    env: { ...process.env, CORE_DB_PATH: process.env.CORE_TEST_DB },
+    input,
+    encoding: "utf8",
+  });
+  return { ok: res.status === 0, text: res.stdout + res.stderr };
+}
 
 async function enterPassword(page: Page, password: string) {
   await page.goto("/login");
@@ -144,6 +155,7 @@ test("admin: turns on 2FA", async ({ page }) => {
   secret = new URL(uri).searchParams.get("secret")!;
   expect(secret).toMatch(/^[A-Z2-7]+=*$/);
   backupCode = (await page.getByText(/^[A-Za-z0-9]{5}-[A-Za-z0-9]{5}$/).first().innerText()).trim();
+  secondBackupCode = (await page.getByText(/^[A-Za-z0-9]{5}-[A-Za-z0-9]{5}$/).nth(1).innerText()).trim();
 
   await page.getByLabel("Code from the app").fill(totp(secret));
   await page.getByRole("button", { name: "Turn on 2FA" }).click();
@@ -195,13 +207,36 @@ test("admin: a backup code works exactly once, and 2FA keeps the wanted page", a
   await expect(errorText(page)).toHaveText("Access denied.");
 });
 
-test("admin: core:reset-2fa turns 2FA off, the password alone works again", async ({ page }) => {
+test("a password with 8 characters needs 2FA", async ({ page }) => {
   test.skip(!process.env.CORE_TEST_DB, "needs the test database (not available with CORE_TEST_URL)");
-  // Run the script like you would on the command line, confirming with the name
-  execFileSync("node", ["--import", "tsx", "scripts/core-reset-2fa.ts", admin.name], {
-    env: { ...process.env, CORE_DB_PATH: process.env.CORE_TEST_DB },
-    input: `${admin.name}\n`,
-  });
+  const twice = (pw: string) => `${pw}\n${pw}\n`;
+  // Without 2FA: still 16
+  expect(script("core-password", [member.name], twice("short-08")).text).toContain("too short (min 16)");
+  expect(script("core-password", [member.name], twice("fifteen-chars-0")).text).toContain("too short (min 16)");
+  // With 2FA: 8, but not 7, and never someone else's
+  expect(script("core-password", [admin.name], twice("short-7")).text).toContain("too short (min 8)");
+  expect(script("core-password", [admin.name], twice(member.password)).text).toContain("Another user already has this password");
+  expect(script("core-password", [admin.name], twice("short-08")).ok).toBe(true);
+
+  await enterPassword(page, "short-08");
+  await expect(page.getByPlaceholder("Enter Code")).toBeVisible();
+  await enterCode(page, secondBackupCode);
+  await expect(page).toHaveURL(/\/core$/);
+  await signOut(page);
+});
+
+test("admin: core:reset-2fa turns 2FA off and needs a long password again", async ({ page }) => {
+  test.skip(!process.env.CORE_TEST_DB, "needs the test database (not available with CORE_TEST_URL)");
+  // A short password is refused, and 2FA stays on
+  const refused = script("core-reset-2fa", [admin.name], `${admin.name}\nshort-08\nshort-08\n`);
+  expect(refused.ok).toBe(false);
+  expect(refused.text).toContain("too short (min 16)");
+  await enterPassword(page, "short-08");
+  await expect(page.getByPlaceholder("Enter Code")).toBeVisible();
+
+  expect(script("core-reset-2fa", [admin.name], `${admin.name}\n${admin.password}\n${admin.password}\n`).ok).toBe(true);
+  await enterPassword(page, "short-08");
+  await expect(errorText(page)).toHaveText("Access denied.");
   await enterPassword(page, admin.password);
   await expect(page).toHaveURL(/\/core$/);
   await page.goto("/core/security");

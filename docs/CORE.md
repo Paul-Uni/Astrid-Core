@@ -74,7 +74,10 @@ The login has no username field: **the password decides who you are.**
 - **Passwords can't be read back.** Only the one-way hash is stored, so not even you (with the database file) can see a password. If someone forgets theirs, set a new one with `core:password <name>` (Enter generates one and shows it once).
 - User **names are unique** too, ignoring upper/lower case (a unique index on `user.name`, created by the scripts). The `core:` scripts find users by name.
 - Passwords must be **unique**. `core:add` and `core:password` refuse a password that already belongs to someone else. That message only ever appears on your terminal, never on the site.
-- Trade-off: a guessed password can now hit *any* user, so with 5 users guessing is ~5× easier. Covered by the rate limit and the 16-character minimum.
+- Trade-off: a guessed password can now hit *any* user, so with 5 users guessing is ~5× easier. Covered by the rate limit and the minimum length.
+- **Minimum length: 16 characters, or 8 once the user has 2FA on.** Without 2FA the password is the only lock, so it has to be long. With 2FA, a guessed password still needs the code from the phone, so a shorter one is OK. New accounts have no 2FA yet and start with 16; after turning it on, set a shorter one with `core:password <name>`.
+  - *Exception to know about:* on a device you trusted, the password alone is enough for 30 days. A short password is the only lock there, so only trust your own devices.
+  - Turning 2FA off (`core:reset-2fa`) always asks for a new password with 16 characters. The script can't check whether the old one was long enough, because a hash doesn't show the length.
 - Better Auth itself still needs an email per user, so each user gets an internal one (`<name>@users.astridcore.internal`) that's never shown.
 
 **Why no `/api/auth` route?** Better Auth normally exposes HTTP endpoints. We don't mount them. The browser can only reach the login through our two server actions, so our rate limit can't be bypassed, and there's less surface to attack. (Try it: `POST /api/auth/sign-in/email` → 404.)
@@ -108,7 +111,7 @@ Open `/core/security` signed out, and you land on `/login?next=%2Fcore%2Fsecurit
 - Every 30 seconds, both sides compute `HMAC(secret, current 30s window)` → a 6-digit code. Same secret + same time = same code. No network needed.
 - So logging in needs something you **know** (password) and something you **have** (the phone).
 
-Setup lives in **Core → Security** (`src/app/(core)/core/security/`): confirm password → scan QR → enter one code to prove the app works → 2FA is on. You also get 10 **backup codes** (one use each) in case the phone is lost: type one into the "Enter Code" box instead of the 6 digits. "Download as .md" saves them as a Markdown checklist (built in the browser, the codes aren't sent again). Put them in your password manager. Phone *and* backup codes gone: `npm run core:reset-2fa <name>` turns 2FA off for that user (removes the secret, backup codes and trusted devices, signs them out, notes it in the activity log); they set it up again after the next login.
+Setup lives in **Core → Security** (`src/app/(core)/core/security/`): confirm password → scan QR → enter one code to prove the app works → 2FA is on. You also get 10 **backup codes** (one use each) in case the phone is lost: type one into the "Enter Code" box instead of the 6 digits. "Download as .md" saves them as a Markdown checklist (built in the browser, the codes aren't sent again). Put them in your password manager. Phone *and* backup codes gone: `npm run core:reset-2fa <name>` turns 2FA off for that user (removes the secret, backup codes and trusted devices, sets a new password with at least 16 characters, signs them out, notes it in the activity log); they set it up again after the next login.
 
 After the password step, Better Auth sets a short-lived (10 min) cookie that only allows the code step. Without a valid code, `/core` stays closed (tested).
 
@@ -156,10 +159,10 @@ The sidebar is data, not hand-written markup:
 ```bash
 npm run core:setup                  # create/update the database tables (safe to re-run)
 npm run core:add paul admin         # new user (asks for a password, Enter = generate one)
-npm run core:password paul          # new password for a user, signs them out everywhere
+npm run core:password paul          # new password for a user, signs them out everywhere (min 16 characters, 8 with 2FA on)
 npm run core:role kitty admin       # change a user's role (admin | member)
 npm run core:delete kitty           # delete a user and their data in connected apps (only in Docker, asks for the name again)
-npm run core:reset-2fa paul         # turn 2FA off after a lost phone (asks you to type the name again)
+npm run core:reset-2fa paul         # turn 2FA off after a lost phone (asks for the name again and a new password)
 npm run core:users                  # list users: id, name, role, 2FA
 ```
 
@@ -305,7 +308,7 @@ A table `audit_log` in the same SQLite file. One row per event: time, event, use
 
 `npm run test:core` builds the site, then Playwright starts it on port 3100 with a **throwaway database** in the system temp folder and two test users (`tests/core/users.ts`). Your `data/core.db` and the dev server on :3000 are never touched.
 
-What the 14 tests in `gate.spec.ts` check, in order:
+What the 15 tests in `gate.spec.ts` check, in order:
 1. Security headers on `/` and `/login`, with a new nonce on every request.
 2. The public page and `/login` load under the CSP without a single violation (the 3D stage reaches `ready`).
 3. Logged out, every `/core` path (even a made-up one) goes to `/login`, which remembers the page.
@@ -318,8 +321,9 @@ What the 14 tests in `gate.spec.ts` check, in order:
 10. After that, the password alone only reaches the code step, a half-finished login doesn't open `/core`, and a wrong code is denied.
 11. The right code gets in, and the log shows all the events above.
 12. A backup code works once (and 2FA keeps the wanted page), the second time it's denied.
-13. `core:reset-2fa` turns 2FA off: the password alone gets in again, and the log shows the reset.
-14. Too many failures lock the login, even for the right password.
+13. A password with 8 characters is refused without 2FA and works with it; 7 characters or someone else's password never.
+14. `core:reset-2fa` refuses a short password. With a long one it turns 2FA off: the new password alone gets in, the old one doesn't, and the log shows the reset.
+15. Too many failures lock the login, even for the right password.
 
 Two more files need no website: `next.spec.ts` (which addresses the login accepts) and `ids.spec.ts` (an old database is converted without losing anything, ids never come back, `core:delete` keeps the account when an app doesn't answer).
 

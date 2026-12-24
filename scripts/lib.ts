@@ -155,16 +155,17 @@ export async function findUserByName(name: string) {
  * Ask for a new password: typed twice, hidden. Empty input generates a random
  * one and prints it once. Throws if it's too short, doesn't match, or another
  * user already has it (the password alone decides who you are at login).
+ * `min`: 16 characters, or 8 for a user with 2FA on (minPasswordFor in users.ts).
  */
-export async function askNewPassword(exceptUserId?: string | number) {
+export async function askNewPassword(exceptUserId?: string | number, min = MIN_PASSWORD) {
   // Ask (Enter = generate one)
-  let password = await askHidden(`Password (min ${MIN_PASSWORD} chars, Enter = generate one): `);
+  let password = await askHidden(`Password (min ${min} chars, Enter = generate one): `);
   if (!password) {
     password = randomBytes(18).toString("base64url");
     console.log(`Generated password (shown only now, save it): ${password}`);
   } else {
     // Typed passwords: minimum length, then typed a second time
-    if (password.length < MIN_PASSWORD) throw new Error(`Password too short (min ${MIN_PASSWORD}).`);
+    if (password.length < min) throw new Error(`Password too short (min ${min}).`);
     if ((await askHidden("Repeat password: ")) !== password) throw new Error("Passwords don't match.");
   }
 

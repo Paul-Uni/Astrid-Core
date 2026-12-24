@@ -39,6 +39,8 @@ export const auth = betterAuth({
     enabled: true,
     // Accounts are only created by `npm run core:add`. Nobody can register.
     disableSignUp: true,
+    // Better Auth's own limit, for its endpoints we don't use. Ours, also the
+    // shorter one with 2FA on: users.ts.
     minPasswordLength: 16,
   },
   session: {

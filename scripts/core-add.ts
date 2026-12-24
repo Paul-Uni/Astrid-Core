@@ -25,7 +25,7 @@ run(async () => {
     throw new Error(`"${name}" already exists. Use core:password, core:role or core:delete for existing users.`);
   }
 
-  // Ask for the password (min 16 chars, typed twice, unique)
+  // Ask for the password (min 16 chars: a new user has no 2FA yet; typed twice, unique)
   const password = await askNewPassword();
 
   // Create the user row, then the account row holding the password hash

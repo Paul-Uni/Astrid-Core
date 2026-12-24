@@ -47,10 +47,10 @@ The login page also uses a few shared building blocks from `src/orbit` (the butt
 npm run test:core                   # build + Playwright tests for the login gate (own test DB)
 npm run core:setup                  # create/update the database tables (safe to re-run)
 npm run core:add paul admin         # new user (asks for a password, Enter = generate one)
-npm run core:password paul          # new password for a user, signs them out everywhere
+npm run core:password paul          # new password for a user, signs them out everywhere (min 16 characters, 8 with 2FA on)
 npm run core:role kitty admin       # change a user's role (admin | member)
 npm run core:delete kitty           # delete a user and their data in connected apps (only in Docker, asks for the name again)
-npm run core:reset-2fa paul         # turn 2FA off after a lost phone (asks you to type the name again)
+npm run core:reset-2fa paul         # turn 2FA off after a lost phone (asks for the name again and a new password)
 npm run core:users                  # list users: id, name, role, 2FA
 ```
 

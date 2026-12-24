@@ -1,4 +1,4 @@
-import { auth } from "./auth";
+import { auth, db } from "./auth";
 
 /**
  * Password-only login: the password itself decides which user you are.
@@ -12,6 +12,24 @@ import { auth } from "./auth";
  * address `<name>@users.astridcore.internal` that is never shown anywhere.
  */
 export const MIN_PASSWORD = 16;
+/** With 2FA on, the code from the phone is a second lock, so the password may be shorter. */
+export const MIN_PASSWORD_2FA = 8;
+
+/**
+ * How long this user's new password has to be. Only 2FA that really asks for a
+ * code counts: switched on, and with a confirmed authenticator behind it.
+ * Whoever turns 2FA off has to set a password with MIN_PASSWORD again
+ * (core:reset-2fa does): a hash doesn't show how long the old one was.
+ */
+export function minPasswordFor(userId: string | number) {
+  const on = db
+    .prepare(
+      `SELECT 1 FROM "user" u JOIN "twoFactor" t ON t."userId" = u.id
+       WHERE u.id = ? AND u."twoFactorEnabled" = 1 AND coalesce(t.verified, 1) = 1`,
+    )
+    .get(Number(userId));
+  return on ? MIN_PASSWORD_2FA : MIN_PASSWORD;
+}
 
 export function internalEmail(name: string) {
   return `${name.toLowerCase()}@users.astridcore.internal`;
