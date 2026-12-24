@@ -2,6 +2,8 @@
 import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
 import { getMigrations } from "better-auth/db/migration";
+import { CORE_GROUPS } from "../src/core/modules";
+import { APP_DATA } from "../src/core/server/appData";
 import { auth, db } from "../src/core/server/auth";
 import { MIN_PASSWORD, findUserIdByPassword, internalEmail } from "../src/core/server/users";
 
@@ -25,9 +27,101 @@ export async function migrate() {
     console.log(`Database: created ${toBeCreated.length} table(s), extended ${toBeAdded.length}.`);
   }
 
+  // User ids are permanent: a deleted user's number is never given to anyone else
+  const converted = keepIdsUnique();
+  if (converted) console.log("Database: user ids are now permanent.");
+
   // User names are unique, ignoring upper/lower case ("Paul" = "paul")
   db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS user_name_unique ON "user" (name COLLATE NOCASE)`);
-  return toBeCreated.length + toBeAdded.length > 0;
+  return converted || toBeCreated.length + toBeAdded.length > 0;
+}
+
+/**
+ * Connected apps store data under the user id, so an id must never come back.
+ * Better Auth creates `user.id` as a plain SQLite key, and SQLite then gives
+ * the number of a deleted newest user to the next one. With AUTOINCREMENT it
+ * remembers the highest number ever used (in its own table sqlite_sequence).
+ *
+ * SQLite can't add that to an existing table, so this copies the table once,
+ * the way sqlite.org/lang_altertable.html describes. It's one transaction: if
+ * anything goes wrong, the database stays exactly as it was. Returns whether
+ * there was something to do.
+ */
+function keepIdsUnique() {
+  const old = db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'user'`).get() as { sql: string };
+  if (/autoincrement/i.test(old.sql)) return false;
+  const sql = old.sql
+    .replace(/^CREATE TABLE "?user"?/i, `CREATE TABLE "user_new"`)
+    .replace(/("id" integer not null primary key)/i, "$1 autoincrement");
+  if (!/^CREATE TABLE "user_new"/.test(sql) || !/autoincrement/.test(sql)) {
+    throw new Error("Can't make the user ids permanent: the user table looks different than expected. Nothing was changed.");
+  }
+
+  // Off while the table is swapped, or deleting the old one would delete every
+  // password and session with it. Can't be changed inside a transaction.
+  db.pragma("foreign_keys = OFF");
+  try {
+    db.transaction(() => {
+      const extras = db
+        .prepare(`SELECT sql FROM sqlite_master WHERE tbl_name = 'user' AND type IN ('index', 'trigger') AND sql IS NOT NULL`)
+        .all() as { sql: string }[];
+      // Numbers of users deleted before today may still stand in the activity log
+      const hasLog = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'audit_log'`).get();
+      const used = db
+        .prepare(`SELECT max(coalesce((SELECT max(id) FROM "user"), 0), ${hasLog ? "coalesce((SELECT max(user_id) FROM audit_log), 0)" : "0"}) AS id`)
+        .get() as { id: number };
+
+      db.exec(sql);
+      db.exec(`INSERT INTO "user_new" SELECT * FROM "user"`);
+      db.exec(`DROP TABLE "user"`);
+      db.exec(`ALTER TABLE "user_new" RENAME TO "user"`);
+      for (const extra of extras) db.exec(extra.sql);
+      db.prepare(`DELETE FROM sqlite_sequence WHERE name = 'user'`).run();
+      db.prepare(`INSERT INTO sqlite_sequence (name, seq) VALUES ('user', ?)`).run(used.id);
+
+      if ((db.pragma("foreign_key_check") as unknown[]).length) throw new Error("Can't make the user ids permanent: broken links in the database. Nothing was changed.");
+    }).immediate();
+  } finally {
+    db.pragma("foreign_keys = ON");
+  }
+  return true;
+}
+
+/**
+ * Ask every connected app to delete what it stores about this user. Throws at
+ * the first app that doesn't confirm with 204. Repeating it is fine: an app
+ * also answers 204 when there's nothing (left) to delete.
+ * The request is described in docs/CONNECT-AN-APP.md, "Deleting a user".
+ */
+export async function deleteAppData(user: { id: string | number; name: string }) {
+  for (const { label, href, app } of CORE_GROUPS.flatMap((g) => g.items)) {
+    if (!app || !href) continue;
+    const stays = `${user.name} was NOT deleted from the website.`;
+    const host = APP_DATA[href];
+    if (host === null) continue;
+    if (!host) throw new Error(`${label} is missing in src/core/server/appData.ts, so its data would stay. ${stays}`);
+    const secret = process.env.CORE_APP_SECRET;
+    if (!secret) throw new Error(`CORE_APP_SECRET is not set in .env, so ${label} can't be asked to delete its data. ${stays}`);
+
+    let answer: string;
+    try {
+      const res = await fetch(`http://${host}/internal/users/${Number(user.id)}?name=${encodeURIComponent(user.name)}`, {
+        method: "DELETE",
+        headers: { "X-Core-Secret": secret },
+        redirect: "manual",
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.status === 204) {
+        console.log(`${label}: data deleted.`);
+        continue;
+      }
+      answer = `it answered ${res.status} instead of 204`;
+    } catch (err) {
+      const cause = (err as { cause?: { code?: string } }).cause?.code;
+      answer = `no answer from ${host}${cause ? ` (${cause})` : ""}. Is ${label} running?`;
+    }
+    throw new Error(`${label} didn't confirm that ${user.name}'s data is deleted: ${answer}\n${stays} Run the command again once ${label} answers.`);
+  }
 }
 
 /**

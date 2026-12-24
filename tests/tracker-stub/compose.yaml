@@ -6,6 +6,9 @@ services:
     build: tests/tracker-stub
     environment:
       CORE_APP_SECRET: ${CORE_APP_SECRET:?set CORE_APP_SECRET in .env}
+    networks:
+      default:
+        aliases: [tracker-api]   # core:delete asks under this name
     # No ports: only Caddy reaches it (tracker-web:8080).
     read_only: true
     tmpfs:

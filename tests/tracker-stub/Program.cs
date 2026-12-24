@@ -25,11 +25,24 @@ app.Use(async (ctx, next) =>
         return;
     }
     ctx.Items["CoreUser"] = ctx.Request.Headers["X-Core-User"].ToString();
+    ctx.Items["CoreUserId"] = ctx.Request.Headers["X-Core-User-Id"].ToString();
     // May only be shown inside a frame on the same site (the /core/tracker page).
     ctx.Response.Headers.ContentSecurityPolicy =
         "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'";
     await next();
 });
+
+// What core:delete asks before it deletes a website user (docs/CONNECT-AN-APP.md).
+// PathBase is only empty for a request that didn't come through Caddy.
+app.MapDelete("/internal/users/{id:long}", (long id, string? name, HttpContext ctx) =>
+{
+    if (ctx.Request.PathBase.HasValue) return Results.NotFound();
+    app.Logger.LogInformation("Stub: would delete the data of user {Id} ({Name})", id, name);
+    return Results.NoContent();
+});
+
+// Who the gate says you are, as plain text
+app.MapGet("/whoami", (HttpContext ctx) => $"{ctx.Items["CoreUserId"]} {ctx.Items["CoreUser"]}");
 
 app.UseAntiforgery();
 app.MapGet("/health", () => "ok"); // the website asks this before it shows the frame

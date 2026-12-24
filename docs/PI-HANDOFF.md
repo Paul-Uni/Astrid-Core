@@ -229,6 +229,10 @@ is already removed.
 The steps above start the website only; until this step, the Tracker page in `/core` says "Tracker is
 currently out of service". Tracker is its own Docker group with its own folder:
 
+**Bringing Tracker's data from the PC?** Then bring the website's `core.db` too, or start both empty: a new
+website database gives out user numbers that the old Tracker data already uses
+([why](TRACKER.md#a-new-empty-website-database)).
+
 1. Clone the Tracker repo next to the website, for example to `/srv/tracker`.
 2. In that folder, `cp .env.example .env`, `chmod 600 .env`, and fill in `CORE_APP_SECRET` with the same
    value as in the website's `.env`.

@@ -85,10 +85,19 @@ The login has no username field: **the password decides who you are.**
 
 - `LoginForm.tsx` (client): the same boxed field + arrow as before. It calls **server actions**: functions marked `"use server"` that run on the server, but are called like a normal function from the form. Next handles the request behind the scenes and checks the request's `Origin`, which blocks cross-site form posts (CSRF).
 - `actions.ts` (server):
-  - `submitPassword`: rate-limit check → find the user whose hash matches → `auth.api.signInEmail` → go to `/core`, or to step 2 if that user has 2FA on (and this device isn't trusted).
-  - `submitCode`: rate-limit check → `auth.api.verifyTOTP` (with "trust this device" if ticked) → `/core`.
+  - `submitPassword`: rate-limit check → find the user whose hash matches → `auth.api.signInEmail` → go to `/core` (or the page you wanted, see below), or to step 2 if that user has 2FA on (and this device isn't trusted).
+  - `submitCode`: rate-limit check → `auth.api.verifyTOTP` (with "trust this device" if ticked) → the same.
 - Every failure answers **"Access denied."**: same text for wrong password, missing account, anything. An attacker learns nothing from the error.
 - The page never shows any account name: the form is just one password field.
+
+### Back to the page you wanted (`src/core/login/next.ts`)
+
+Open `/core/security` signed out, and you land on `/login?next=%2Fcore%2Fsecurity`. After the login (with or without a code, or right away if you're already signed in) you're on `/core/security` instead of `/core`.
+
+- **Why:** some links only make sense with their full address, like Tracker's "Connect this device?" page with its one-time code. Without this you'd end up on `/core` and have to find the page again.
+- **Where the address comes from:** `proxy.ts` knows it. For a page of an app, Caddy asks `/core/gate/<app>` instead, and puts the address the browser wanted in `X-Forwarded-Uri`.
+- **The risk is an "open redirect":** anyone can send you a link like `/login?next=https://evil.example`, and after a real login you'd be on a fake page. So `safeNext()` checks the target on the server, again right before every redirect. Only a normal path under `/core/` on this site is accepted, not the gate and not an app's API. Everything else goes to `/core`.
+- **Why the form opens the page itself:** after a server action, Next fetches the next page from itself first. An app's page only exists behind Caddy, so Next would show its own 404. The action therefore returns the checked address, and the form loads it like a normal link.
 
 ---
 
@@ -121,7 +130,7 @@ After the password step, Better Auth sets a short-lived (10 min) cookie that onl
 
 | | Where | What it checks | Why |
 | --- | --- | --- | --- |
-| Lock 1 | `src/proxy.ts` (Next 16's new name for `middleware.ts`) | No cookie → `/login`. Cookie → look the session up; expired → `/login`; valid → extend it (idle timeout) | Runs before any page code, and it's the one place that may refresh the cookie |
+| Lock 1 | `src/proxy.ts` (Next 16's new name for `middleware.ts`) | No cookie → `/login` (with the address you wanted). Cookie → look the session up; expired → `/login`; valid → extend it (idle timeout) | Runs before any page code, and it's the one place that may refresh the cookie |
 | Lock 2 | `requireSession()` in `src/core/server/session.ts` | Is the session **valid** in the database? | The real check. Called by the `/core` layout, every page and every action |
 
 Why both, and why each page too? In the App Router, layout and page render **in parallel**, so a check only in the layout doesn't stop the page's code from running. And proxy matchers are easy to get wrong (a new route outside `/core`, a typo). Rule of thumb: **check where the data is read.** Pages read the session without refreshing it, because pages can't set cookies; refreshing happens in the proxy and in server actions.
@@ -149,12 +158,14 @@ npm run core:setup                  # create/update the database tables (safe to
 npm run core:add paul admin         # new user (asks for a password, Enter = generate one)
 npm run core:password paul          # new password for a user, signs them out everywhere
 npm run core:role kitty admin       # change a user's role (admin | member)
-npm run core:delete kitty           # delete a user (asks you to type the name again)
+npm run core:delete kitty           # delete a user and their data in connected apps (only in Docker, asks for the name again)
 npm run core:reset-2fa paul         # turn 2FA off after a lost phone (asks you to type the name again)
 npm run core:users                  # list users: id, name, role, 2FA
 ```
 
 Why no dashes (`--role`)? npm reads options that start with `-` itself before the script sees them, so plain words are passed through more reliably.
+
+**`core:delete` also deletes the user's data in the connected apps.** Tracker has its own database, so the script asks Tracker to do it, and deletes the account only after Tracker has confirmed. No answer, or the wrong one: the account stays, the script says why, and you can run it again. Better a user too many than data nobody can find any more. It only works in Docker (`docker compose run --rm setup npm run core:delete kitty`), because the apps can't be reached from outside. The exact request: [`CONNECT-AN-APP.md`](CONNECT-AN-APP.md#deleting-a-user).
 
 The role can only be changed from the command line, never from the browser (`input: false` in auth.ts).
 
@@ -171,8 +182,10 @@ The role can only be changed from the command line, never from the browser (`inp
 A whole database in **one file**, no database server. Tables (created by `npm run core:setup`): `user` (incl. `role`), `account` (holds the password hash), `session`, `verification`, `twoFactor` (holds the TOTP secret, encrypted with `BETTER_AUTH_SECRET`).
 
 - Backup = copy the file. Gitignored.
+- Starting over with an empty file also starts the user numbers at 1 again. If Tracker keeps its old database, they no longer fit: [`TRACKER.md`](TRACKER.md#a-new-empty-website-database).
 - *Alternative:* Postgres: needed for many users/servers, overkill for one user on a Pi.
 - **Readable ids** (`advanced.database.generateId: "serial"` in `auth.ts`): every table counts up, so `user` 1 is the first user you added, and `session.userId = 1` means that user at a glance. Ids aren't secrets: nobody can do anything with "user 2". The secret is the session `token`, which stays long and random. Better Auth's default is 32 random characters per id, which is useful for big apps that merge data from several places, but not needed here.
+- **A user's id is permanent, and never used twice.** Apps store data under it, so a new user must never get the number of a deleted one. SQLite does exactly that by default: delete user 5, the newest, and the next one is 5 again. The word `AUTOINCREMENT` makes it remember the highest number it ever gave out. Better Auth doesn't add it, and SQLite can't add it to an existing table, so `migrate()` in `scripts/lib.ts` copies the `user` table once into one that has it (in one transaction, so it works completely or not at all). It runs with the next `core:` command and prints "user ids are now permanent".
 - A database from before this switch (text ids) can't be mixed with the new one. Every `core:` script refuses it with a clear message: rename the old file, run `core:setup`, re-add the users and set up 2FA again.
 
 ---
@@ -184,7 +197,7 @@ A whole database in **one file**, no database server. Tables (created by `npm ru
 | `BETTER_AUTH_SECRET` | Key that signs cookies and encrypts the 2FA secret. `openssl rand -base64 32`. Changing it signs everyone out and breaks stored 2FA |
 | `BETTER_AUTH_URL` | The site's public address |
 | `CORE_DB_PATH` | Where the SQLite file lives |
-| `CORE_APP_SECRET` | Shared between Caddy and Tracker, so Tracker knows a request came through the login gate ([`TRACKER.md`](TRACKER.md)). Tracker's own `.env` has the same value. `openssl rand -base64 32` |
+| `CORE_APP_SECRET` | Shared between Caddy, the `setup` container and Tracker, so Tracker knows a request came through the login gate or from `core:delete` ([`TRACKER.md`](TRACKER.md)). Tracker's own `.env` has the same value. `openssl rand -base64 32` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Pi only (phase 3) |
 
 `.env` is gitignored; `.env.example` documents it. Never paste real values into code, commits or chats.
@@ -217,6 +230,7 @@ Commands:
 ```bash
 docker network create astrid-core-apps                           # once per computer: shared with the apps
 docker compose run --rm setup                                    # database tables + list users
+docker compose run --rm --build setup                            # the same after a code change: `setup` has its own image, `up --build` doesn't rebuild it
 docker compose run --rm setup npm run core:add paul admin   # add user paul (core:password, core:role, core:delete work the same way)
 docker compose -f compose.yaml -f compose.local.yaml up --build  # local test: http://localhost:3000
 docker compose --profile tunnel up -d                            # on the Pi: web + caddy + tunnel
@@ -291,19 +305,23 @@ A table `audit_log` in the same SQLite file. One row per event: time, event, use
 
 `npm run test:core` builds the site, then Playwright starts it on port 3100 with a **throwaway database** in the system temp folder and two test users (`tests/core/users.ts`). Your `data/core.db` and the dev server on :3000 are never touched.
 
-What the 12 tests check, in order:
+What the 14 tests in `gate.spec.ts` check, in order:
 1. Security headers on `/` and `/login`, with a new nonce on every request.
 2. The public page and `/login` load under the CSP without a single violation (the 3D stage reaches `ready`).
-3. Logged out, every `/core` path (even a made-up one) goes to `/login`.
+3. Logged out, every `/core` path (even a made-up one) goes to `/login`, which remembers the page.
 4. A forged session cookie goes to `/login`.
 5. A wrong password gets only "Access denied.".
 6. A member signs in, gets a 404 on `/core/system`, and sees no login activity on `/core/security`.
-7. The admin turns on 2FA (the test computes the 6-digit code itself, `tests/core/totp.ts`).
-8. After that, the password alone only reaches the code step, a half-finished login doesn't open `/core`, and a wrong code is denied.
-9. The right code gets in, and the log shows all the events above.
-10. A backup code works once, the second time it's denied.
-11. `core:reset-2fa` turns 2FA off: the password alone gets in again, and the log shows the reset.
-12. Too many failures lock the login, even for the right password.
+7. After the login you're on the page you wanted; other sites and closed paths in `?next=` lead to `/core`.
+8. The same when the address is changed inside the form.
+9. The admin turns on 2FA (the test computes the 6-digit code itself, `tests/core/totp.ts`).
+10. After that, the password alone only reaches the code step, a half-finished login doesn't open `/core`, and a wrong code is denied.
+11. The right code gets in, and the log shows all the events above.
+12. A backup code works once (and 2FA keeps the wanted page), the second time it's denied.
+13. `core:reset-2fa` turns 2FA off: the password alone gets in again, and the log shows the reset.
+14. Too many failures lock the login, even for the right password.
+
+Two more files need no website: `next.spec.ts` (which addresses the login accepts) and `ids.spec.ts` (an old database is converted without losing anything, ids never come back, `core:delete` keeps the account when an app doesn't answer).
 
 Run it on Windows: `npm run test:core`. To test the Docker container instead, start it, add the two test users, and run `CORE_TEST_URL=http://localhost:3000 npx playwright test -c tests/core`.
 

@@ -23,12 +23,13 @@ browser ──▶ proxy.ts ──▶ (core)/core/layout.tsx ──▶ page.tsx
 | `server/session.ts` | `getSession()`, `requireSession()`, `requireAccess(href)`, `clientIp()`: call these in every page and action |
 | `server/rateLimit.ts` | 5 failed logins per IP / 30 overall per 15 min |
 | `server/audit.ts` | Login audit log (SQLite table `audit_log`), shown on `/core/security` |
+| `server/appData.ts` | Which container deletes a user's data in each connected app (for `core:delete`) |
 | `server/securityHeaders.ts` | Security headers + the per-request Content Security Policy |
 | `modules.ts` | The sidebar as data + who may see each entry (`allow`: role or user name; default admin-only) |
-| `login/` | The login form (password → code) and its server actions |
+| `login/` | The login form (password → code), its server actions, and the check where the login may send you (`next.ts`) |
 | `actions.ts` | Sign out, idle keep-alive ping, 2FA setup |
 | `ui/` | Sidebar, panels, idle guard, 2FA setup screen |
-| `../proxy.ts` | Every page: fresh CSP nonce. `/core`: first gate, no/expired session → `/login`; valid → refresh the idle timeout |
+| `../proxy.ts` | Every page: fresh CSP nonce. `/core`: first gate, no/expired session → `/login?next=…`; valid → refresh the idle timeout |
 | `../app/(core)/` | The route files. Kept thin: they check access and render components from here |
 
 The login page also uses a few shared building blocks from `src/orbit` (the button, the 3D backdrop). That's fine in this direction: Core may use Orbit building blocks, but nothing in `src/orbit` imports from `src/core`.
@@ -48,7 +49,7 @@ npm run core:setup                  # create/update the database tables (safe to
 npm run core:add paul admin         # new user (asks for a password, Enter = generate one)
 npm run core:password paul          # new password for a user, signs them out everywhere
 npm run core:role kitty admin       # change a user's role (admin | member)
-npm run core:delete kitty           # delete a user (asks you to type the name again)
+npm run core:delete kitty           # delete a user and their data in connected apps (only in Docker, asks for the name again)
 npm run core:reset-2fa paul         # turn 2FA off after a lost phone (asks you to type the name again)
 npm run core:users                  # list users: id, name, role, 2FA
 ```

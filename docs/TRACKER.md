@@ -42,9 +42,10 @@ Four containers, each a small separate computer that Docker runs, in two groups:
 | `tracker` | the Tracker folder | `tracker-web`, `tracker-api` |
 
 **How the groups reach each other.** Containers only see each other when they're on the same Docker
-network. Each group has a private one. A third network, `astrid-core-apps`, is shared, and only
-`caddy` and `tracker-web` are on it. So Caddy can reach Tracker's pages, but not `tracker-api` or
-the database, and Tracker can't reach `web` directly. The network belongs to neither group, so
+network. Each group has a private one. A third network, `astrid-core-apps`, is shared: `caddy` and
+`tracker-web` are on it, and for deleting a user `tracker-api` and (only while a command runs) the
+website's `setup`. Caddy forwards only to `tracker-web`, never to `tracker-api`, and Tracker can't reach
+`web` directly. The network belongs to neither group, so
 stopping one never takes it away from the other.
 
 What each container does:
@@ -72,7 +73,8 @@ What each container does:
    cookies (`src/app/(core)/core/gate/[app]/route.ts`). The gate checks your session and the
    `Tracker` entry in `src/core/modules.ts` (marked `app: true`). Not signed in or not allowed:
    you get bounced, and Tracker is never contacted.
-3. If the gate says yes, it also says who you are (`X-Core-User: paul`). Caddy adds the shared
+3. If the gate says yes, it also says who you are: your permanent number and your name
+   (`X-Core-User-Id: 1`, `X-Core-User: paul`). Caddy adds the shared
    secret (`X-Core-Secret` = `CORE_APP_SECRET`, the same value in both `.env` files) and passes the request on to
    `tracker-web`.
 4. `tracker-web` refuses anything without the right secret (403). That's how it knows the request
@@ -86,6 +88,7 @@ Who gets what from Caddy:
 | Path | Goes to |
 |---|---|
 | `/core/tracker/app/…` | **tracker-web**, but only after the gate says yes |
+| `/core/tracker/app/internal/…` | blocked (404): only `core:delete` may ask that, inside Docker |
 | `/core/gate/…` | blocked from outside (404); only Caddy may ask it |
 | everything else | **web** (the website) |
 
@@ -115,7 +118,7 @@ One setting tells them apart:
 | Set by | `TRACKER_FRAMED: "true"` in Tracker's `compose.yaml` | not set |
 | Background | transparent; the website's shell shows through (`ac--framed`) | own sky and dust |
 | Design kit | loaded live from the website's `/materials/design-kit/` | bundled copy |
-| Who you are | the name from `X-Core-User` | the API's dev user (for now) |
+| Who you are | `X-Core-User-Id` and `X-Core-User` | the API's dev user (for now) |
 | Activity message | sends `core:activity` to the website | not needed |
 
 Code: `Tracker.UI/Services/CoreUserSource.cs` (`TrackerHostOptions`),
@@ -143,13 +146,31 @@ So "who you are" comes from `core.db`, "what you tracked" lives in `tracker.db`.
 
 Things to know:
 
-- Deleting a website user (`core:delete`) does **not** delete their Tracker data. If they come
-  back under the same name, their data is still there.
+- Deleting a website user (`core:delete`) deletes their Tracker data too. The website asks `tracker-api`
+  first and only deletes the account after Tracker has confirmed
+  ([the request](CONNECT-AN-APP.md#deleting-a-user)). So Tracker has to be running, in a version that knows
+  this request and has `tracker-api` on the `astrid-core-apps` network. Otherwise the account stays and the
+  command says why.
+- The website also sends the user's permanent number (`X-Core-User-Id`). It never changes and is never given
+  to anyone else, so it's the safer link than the name.
 - Renaming isn't supported: a new name is a new, empty Tracker user.
 - Back up **both** volumes. Copying only `core-data` loses everything tracked.
 - Until 23 Dec 2026 Tracker was part of the website's group, with its data in
   `astrid_core_tracker-data`. That was copied to `tracker_tracker-data`. The old volume is still
   there as a backup, but nothing uses it anymore.
+
+### A new, empty website database
+
+A new `core.db` counts its users from 1 again. If Tracker keeps its **old** database, the numbers no
+longer fit together:
+
+- **Blocked:** Tracker remembers the numbers of deleted users and answers 403 to them for good. A new
+  user who gets such a number can't open Tracker. Tracker's table `DeletedCoreUsers` has to be emptied
+  (how: Tracker's README).
+- **Mixed up:** a number that wasn't deleted still belongs to the old user's data, so a new user with
+  that number could get it. Emptying the table doesn't help here.
+
+So the simple rule: keep the two databases together. Move or restore both, or start both empty.
 
 ### The web version and the MAUI app have separate data for now
 
@@ -209,7 +230,8 @@ The order doesn't matter.
 - `--build` rebuilds images from the current code. `-d` runs in the background.
 
 **Create your user** (in the website folder). The Docker website has its own database, separate from `data/core.db` on your
-PC. It starts empty, so create the tables and your admin account once:
+PC. It starts empty, so create the tables and your admin account once. (Does Tracker already have data
+from an earlier website database? Read [this](#a-new-empty-website-database) first.)
 
 ```powershell
 docker compose run --rm setup
@@ -294,6 +316,7 @@ docker compose logs -f web caddy
 | "Tracker is currently out of service" | `docker ps` doesn't list both Tracker containers, `tracker-web` can't reach `tracker-api`, `CORE_APP_SECRET` isn't the same for Caddy and Tracker, or the Tracker image is older than its `/health` address (rebuild it) |
 | `network astrid-core-apps declared as external, but could not be found` | The shared network is missing on this computer: `docker network create astrid-core-apps` |
 | Tracker shows, but no button does anything | `blazor.web.js` is missing in the image (404 in the browser's network tab). `RequiresAspNetWebAssets` in `Tracker.Web.csproj` has to stay: Docker restores the packages before it copies the pages, and without that line .NET thinks the script isn't needed |
+| `core:delete` says "Tracker didn't confirm" | Tracker isn't running, or its version doesn't know the request yet. The reason is in the message; the account is still there |
 | 403 inside the frame | `CORE_APP_SECRET` isn't the same for Caddy and Tracker |
 | The frame is white | `color-scheme: dark` is missing on `:root` in Tracker, so the browser paints its own white background |
 | Everything reacts slowly in Tracker | The live connection may have fallen back to long polling, see lesson 2 below |

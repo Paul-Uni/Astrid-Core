@@ -35,4 +35,5 @@ docker compose run --rm setup npm run core:add gate-member member   # type test-
 npx playwright test -c tests/tracker-stub
 ```
 
-Delete them afterwards with `core:delete`.
+Delete them afterwards with `docker compose run --rm setup npm run core:delete gate-admin` (and
+`gate-member`) while the stub is running: it also answers to `tracker-api` and confirms the delete.

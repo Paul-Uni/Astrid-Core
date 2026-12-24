@@ -7,15 +7,32 @@ import { audit } from "@/core/server/audit";
 import { clientIp } from "@/core/server/session";
 import { clearFailures, recordFailure, retryAfter } from "@/core/server/rateLimit";
 import { findUserIdByPassword } from "@/core/server/users";
+import { safeNext } from "./next";
 
 export type LoginState =
   | { step: "password"; error?: string }
-  | { step: "code"; error?: string };
+  | { step: "code"; error?: string }
+  | { step: "done"; to: string; error?: never };
 
 const DENIED = "Access denied.";
 
 function lockedOut(seconds: number) {
   return `Too many attempts. Try again in ${Math.ceil(seconds / 60)} min.`;
+}
+
+/**
+ * Signed in: on to the page that asked for the login, or /core.
+ * The form sends the address along, so it's checked here again.
+ *
+ * Why not redirect() for every address? After a server action, Next fetches the
+ * new page from itself first. An app's page (/core/tracker/app/…) only exists
+ * behind Caddy, so Next would show its own 404. The form opens it as a normal
+ * page load instead.
+ */
+function enter(form: FormData): LoginState {
+  const to = safeNext(form.get("next"));
+  if (to === "/core") redirect(to);
+  return { step: "done", to };
 }
 
 /**
@@ -61,7 +78,7 @@ export async function submitPassword(_: LoginState, form: FormData): Promise<Log
   // Signed in with the password alone: 2FA is off, or this device is trusted.
   const has2fa = Boolean((user as { twoFactorEnabled?: boolean }).twoFactorEnabled);
   await audit("login", user!.id, has2fa ? "trusted device" : "password only");
-  redirect("/core");
+  return enter(form);
 }
 
 /**
@@ -99,5 +116,5 @@ export async function submitCode(_: LoginState, form: FormData): Promise<LoginSt
 
   clearFailures(ip);
   await audit("login", userId, `${isTotp ? "totp" : "backup code"}${trustDevice ? ", device trusted" : ""}`);
-  redirect("/core");
+  return enter(form);
 }

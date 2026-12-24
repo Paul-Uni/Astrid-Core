@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/core/server/session";
 import { LoginStageLoader } from "@/orbit/scene/StageLoader";
+import { safeNext } from "@/core/login/next";
 import { LoginForm } from "@/core/login/LoginForm";
 
 export const metadata: Metadata = {
@@ -12,10 +13,12 @@ export const metadata: Metadata = {
 
 /**
  * Gate to the private area (PRODUCT.md, principle 3): password, then the
- * authenticator code once 2FA is on. Already signed in → straight to /core.
+ * authenticator code once 2FA is on. Already signed in → straight to /core, or
+ * to the page in ?next= that sent you here.
  */
-export default async function LoginPage() {
-  if (await getSession()) redirect("/core");
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const next = safeNext((await searchParams).next);
+  if (await getSession()) redirect(next);
   return (
     <>
       <div aria-hidden className="fixed inset-0 -z-10 sky-gradient" />
@@ -31,7 +34,7 @@ export default async function LoginPage() {
         </Link>
       </header>
       <main className="flex min-h-dvh items-center justify-center px-5">
-        <LoginForm />
+        <LoginForm next={next} />
       </main>
     </>
   );

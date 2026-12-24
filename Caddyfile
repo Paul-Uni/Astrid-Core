@@ -7,6 +7,11 @@
 }
 
 :80 {
+	# Addresses only the website's own scripts may call, inside Docker (core:delete
+	# asks an app to delete a user there). Caddy adds the secret to every request
+	# below, so from a browser these have to stop here.
+	@internal path_regexp (?i)^/core/[^/]+/(app|api)/internal(/|$)
+
 	# The gate route is only for Caddy. Browsers get a plain 404.
 	handle /core/gate/* {
 		respond 404
@@ -14,9 +19,14 @@
 
 	# Later: the MAUI app talks to the Tracker Api here, with its own device
 	# token and without a browser session. Keep this path free in Next.
-	# (tracker-api then has to join the astrid-core-apps network, too.)
 	# handle /core/tracker/api/* {
-	# 	reverse_proxy tracker-api:8080
+	# 	route {
+	# 		respond @internal 404
+	# 		request_header -X-Core-User # this path has no gate: nobody vouches for these
+	# 		request_header -X-Core-User-Id
+	# 		request_header -X-Core-Secret
+	# 		reverse_proxy tracker-api:8080
+	# 	}
 	# }
 
 	# Tracker (CAstrid.Web). Every request, the start of the live WebSocket
@@ -26,11 +36,13 @@
 		# them itself and runs forward_auth first, so the delete below would
 		# throw away the name Next just vouched for.
 		route {
+			respond @internal 404
 			request_header -X-Core-User # throw away a name the browser made up
+			request_header -X-Core-User-Id # and a user id
 			request_header -X-Core-Secret
 			forward_auth web:3000 {
-				uri /core/gate/tracker # 200 + X-Core-User, else 401/404 goes back to the browser
-				copy_headers X-Core-User # the name Next vouches for
+				uri /core/gate/tracker # 200 + the two headers below, else 401/404 goes back to the browser
+				copy_headers X-Core-User X-Core-User-Id # the name and permanent id Next vouches for
 				# The question to Next is a plain request, even when the browser
 				# is opening the live WebSocket. Without these two lines Caddy
 				# tries to open a WebSocket to Next too, Next hangs up, the

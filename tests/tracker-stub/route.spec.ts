@@ -26,7 +26,35 @@ test("signed out: the app path sends you to /login", async ({ request }) => {
     headers: { "X-Core-User": admin.name, "X-Core-Secret": "guess" },
   });
   expect(res.status()).toBe(307);
-  expect(res.headers().location).toMatch(/\/login$/);
+  expect(res.headers().location).toMatch(/\/login\?next=%2Fcore%2Ftracker%2Fapp%2F$/);
+});
+
+test("an app page opened while signed out comes back after the login, with its query", async ({ page }) => {
+  await page.goto("/core/tracker/app/whoami?code=AbC-12_3&x=1");
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await page.getByPlaceholder("Enter Password").fill(admin.password);
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page).toHaveURL(/\/core\/tracker\/app\/whoami\?code=AbC-12_3&x=1$/);
+  await expect(page.locator("body")).toHaveText(new RegExp(`^\\d+ ${admin.name}$`));
+
+  // Already signed in: straight there
+  await page.goto("/login?next=%2Fcore%2Ftracker%2Fapp%2Fwhoami%3Fcode%3D2");
+  await expect(page).toHaveURL(/\/core\/tracker\/app\/whoami\?code=2$/);
+
+  // A made-up id or name doesn't reach the app
+  const real = await page.locator("body").innerText();
+  const forged = await page.request.get("/core/tracker/app/whoami", {
+    headers: { "X-Core-User-Id": "999", "X-Core-User": "someone-else", "X-Forwarded-Uri": "/core/x" },
+  });
+  expect(await forged.text()).toBe(real);
+});
+
+test("the address core:delete uses can't be reached from a browser, even as admin", async ({ page }) => {
+  await signIn(page, admin.password);
+  for (const path of ["app/internal/users/1", "app/INTERNAL/users/1", "app/%69nternal/users/1", "app//internal/users/1", "app/x/../internal/users/1", "app/x/%2e%2e/internal/users/1", "app%2finternal/users/1", "app/internal%2fusers/1", "api/internal/users/1"]) {
+    const res = await page.request.delete(`/core/tracker/${path}?name=x`, { maxRedirects: 0 });
+    expect([404, 405], path).toContain(res.status());
+  }
 });
 
 test("member without access: 404 on the frame page and the app", async ({ page }) => {

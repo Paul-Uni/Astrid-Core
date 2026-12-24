@@ -79,6 +79,9 @@ services:
       CORE_DB_PATH: /data/core.db
     volumes:
       - core-data:/data
+    networks:
+      - default
+      - apps                   # core:delete asks each app to delete the user's data, too
     stdin_open: true
     tty: true
     profiles: [tools]

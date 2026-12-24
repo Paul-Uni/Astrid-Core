@@ -64,9 +64,12 @@ test("the public page runs under the CSP without violations", async ({ page }) =
 });
 
 test("logged out: every /core page sends you to /login", async ({ page }) => {
-  for (const path of ["/core", "/core/security", "/core/system", "/core/does-not-exist"]) {
+  await page.goto("/core");
+  await expect(page).toHaveURL(/\/login$/);
+  // Any other page is remembered for after the login.
+  for (const path of ["/core/security", "/core/system", "/core/does-not-exist", "/core/security?page=2"]) {
     await page.goto(path);
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(`/login?next=${encodeURIComponent(path)}`);
   }
 });
 
@@ -101,6 +104,32 @@ test("member: signs in, but admin pages answer 404", async ({ page }) => {
   await signOut(page);
   await page.goto("/core");
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("member: lands on the page they wanted, before and after signing in", async ({ page }) => {
+  await page.goto("/core/security?page=2");
+  await page.getByPlaceholder("Enter Password").fill(member.password);
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page).toHaveURL(/\/core\/security\?page=2$/);
+  await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
+
+  // Already signed in: straight there. Another site or a closed path: /core.
+  await page.goto("/login?next=%2Fcore%2Fsecurity");
+  await expect(page).toHaveURL(/\/core\/security$/);
+  for (const bad of ["https://evil.example/", "//evil.example/core/", "/core/gate/tracker", "/core/tracker/api/items"]) {
+    await page.goto(`/login?next=${encodeURIComponent(bad)}`);
+    await expect(page).toHaveURL(/:\d+\/core$/);
+  }
+  await signOut(page);
+});
+
+test("a target changed in the form itself doesn't leave the site", async ({ page }) => {
+  await page.goto("/login?next=%2Fcore%2Fsecurity");
+  await page.locator("input[name=next]").evaluate((el: HTMLInputElement) => (el.value = "//evil.example/core/"));
+  await page.getByPlaceholder("Enter Password").fill(member.password);
+  await page.getByRole("button", { name: "Enter" }).click();
+  await expect(page).toHaveURL(/:\d+\/core$/);
+  await signOut(page);
 });
 
 test("admin: turns on 2FA", async ({ page }) => {
@@ -153,10 +182,12 @@ test("admin: the right code gets in, and the log shows what happened", async ({ 
   await signOut(page);
 });
 
-test("admin: a backup code works exactly once", async ({ page }) => {
-  await enterPassword(page, admin.password);
+test("admin: a backup code works exactly once, and 2FA keeps the wanted page", async ({ page }) => {
+  await page.goto("/core/system");
+  await page.getByPlaceholder("Enter Password").fill(admin.password);
+  await page.getByRole("button", { name: "Enter" }).click();
   await enterCode(page, backupCode);
-  await expect(page).toHaveURL(/\/core$/);
+  await expect(page).toHaveURL(/\/core\/system$/);
   await signOut(page);
 
   await enterPassword(page, admin.password);

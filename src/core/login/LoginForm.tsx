@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { ButtonCore } from "@/orbit/ui/ButtonCore";
 import { submitCode, submitPassword, type LoginState } from "./actions";
 
@@ -11,8 +11,9 @@ const FIELD =
  * Boxed field with the boxed arrow button beneath (References/"lock screen exlpl").
  * Step 1 asks for the password; if 2FA is on, the same box then asks for the
  * authenticator code. Both steps run as server actions (./actions.ts).
+ * `next` is the page to open afterwards; the server checks it again.
  */
-export function LoginForm() {
+export function LoginForm({ next }: { next: string }) {
   const [pwState, pwAction, pwPending] = useActionState<LoginState, FormData>(submitPassword, {
     step: "password",
   });
@@ -20,9 +21,14 @@ export function LoginForm() {
     step: "code",
   });
 
+  const to = pwState.step === "done" ? pwState.to : codeState.step === "done" ? codeState.to : null;
+  useEffect(() => {
+    if (to) window.location.replace(to);
+  }, [to]);
+
   const onCode = pwState.step === "code";
   const error = onCode ? codeState.error : pwState.error;
-  const pending = onCode ? codePending : pwPending;
+  const pending = (onCode ? codePending : pwPending) || to !== null;
 
   return (
     <form
@@ -30,6 +36,7 @@ export function LoginForm() {
       action={onCode ? codeAction : pwAction}
       className="flex w-full max-w-[22rem] flex-col items-center gap-4"
     >
+      <input type="hidden" name="next" value={next} />
       {onCode ? (
         <>
           <label htmlFor="code" className="sr-only">

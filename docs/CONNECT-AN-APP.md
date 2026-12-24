@@ -17,7 +17,7 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 
 - You click Notes, and the website opens `/core/notes`: an empty page with a frame (iframe) in it.
 - The frame loads `/core/notes/app/`. **Caddy** first asks the website "may this person in?".
-- If yes, Caddy passes the request to your app, together with the user's name.
+- If yes, Caddy passes the request to your app, together with the user's permanent number and name.
 - So your app needs **no login of its own**.
 - The app is its **own Docker group**, started from its own folder. It meets Caddy on the shared Docker
   network `astrid-core-apps`. The website doesn't build or start it, and keeps running without it.
@@ -39,6 +39,13 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 - [ ] **Page**: copy the folder `src/app/(core)/core/tracker` to `src/app/(core)/core/notes`. In its
       `page.tsx`, change `tracker` to `notes` and `Tracker` to `Notes` in all places. The name is what
       the "Notes is currently out of service" box says.
+- [ ] **`src/core/server/appData.ts`**: say which container deletes a user's data
+      ([Deleting a user](#deleting-a-user)). Without a line here, `core:delete` refuses to delete anyone.
+
+  ```ts
+  "/core/notes": "notes-web:8080",   // or null, if Notes stores nothing per user
+  ```
+
 - [ ] **`Caddyfile`**: copy the whole `handle /core/tracker/app/* { ... }` block, paste it below the
       original, and change three things:
 
@@ -85,6 +92,7 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 |---|---|
 | "Notes is currently out of service" | `/core/notes/app/health` has to answer 200. Open it in the browser: 502 = the app isn't running, isn't on port 8080, isn't on the `astrid-core-apps` network or has another name than `notes-web`; 403 = not the same `CORE_APP_SECRET`; 404 = no `/health` in the app, or the name after `/core/gate/` in the `Caddyfile` |
 | 404 in the frame | `app: true` in `modules.ts`, or the name after `/core/gate/` in the `Caddyfile` |
+| `core:delete` says "didn't confirm" | "no answer": the app isn't running, or its container isn't on `astrid-core-apps` under the name in `appData.ts`. A number: what the app answered instead of 204 (404 = it has no such address yet, 403 = not the same `CORE_APP_SECRET`) |
 | 403 in the frame | The app and Caddy don't have the same `CORE_APP_SECRET` |
 | Page loads without styles or scripts | The app doesn't use the `/core/notes/app/` prefix |
 | Frame is white | `color-scheme: dark` is missing in the app's CSS (the design kit sets it) |
@@ -102,9 +110,54 @@ like Tracker.
 - It answers **200** at `/core/notes/app/health` when it's usable, and 503 when a part it needs (its API,
   its database) is missing. Anything but 200 shows "Notes is currently out of service".
 - It answers **403** if the header `X-Core-Secret` isn't the same as `CORE_APP_SECRET`.
-- It reads the user's name from the header `X-Core-User`, and has no login of its own.
+- It knows who you are from two headers, and has no login of its own:
+
+  | Header | What | Use it for |
+  |---|---|---|
+  | `X-Core-User-Id` | The user's number, for example `2`. Never changes, and is never given to anyone else, even after the user is deleted | Storing data: this is the key |
+  | `X-Core-User` | The user's name | Showing it |
+
+- It deletes a user's data when the website asks ([Deleting a user](#deleting-a-user)).
 - It may be framed by its own site (`frame-ancestors 'self'`). Blazor's server mode already sends this.
 - It tells the website you're still active, or you get signed out after 30 minutes.
+
+## Deleting a user
+
+`npm run core:delete <name>` first asks every app to delete what it stores about that user. Only when all
+of them confirm does the website delete the account. The addresses are in `src/core/server/appData.ts`.
+
+The request, sent inside Docker over the `astrid-core-apps` network (here for Tracker):
+
+```
+DELETE http://tracker-api:8080/internal/users/<user id>?name=<user name>
+X-Core-Secret: <CORE_APP_SECRET>
+```
+
+- `<user id>` is the same number as in `X-Core-User-Id`.
+- `<user name>` is URL-encoded. It's only for data from before the app knew the id: use it to find a user
+  **without** a linked id, never one that belongs to another id.
+- There is no `X-Core-User` or `X-Core-User-Id` header and no body.
+
+| Answer | Means | What `core:delete` does |
+|---|---|---|
+| 204 | Everything is deleted, or there was nothing | Goes on to the next app, then deletes the account |
+| Anything else (also 200 or a redirect) | Not deleted | Stops, says why. The account stays |
+| No answer within 15 seconds | Not deleted | The same |
+
+What the app has to do:
+
+- Check `X-Core-Secret`, and answer 403 if it's wrong.
+- Delete everything in one go (one transaction), and answer 204 only after it's done.
+- Answer 204 again when asked twice. If a second app fails, you run the command again, and the first app gets
+  the same request once more.
+- Not create the user again from a page that was still open.
+- **Make sure a browser can't reach it.** The secret alone doesn't prove that the website is asking: Caddy adds
+  it to *every* request a signed-in person makes under `/core/notes/app/`. The `Caddyfile` therefore answers
+  404 to `/core/<app>/app/internal/…` (the `respond @internal 404` line, keep it when you copy the block).
+  The app should check it too, as in the code in [step 2](#step-2-programcs).
+- Its container has to be on the `astrid-core-apps` network under the name in `appData.ts`. Every app on that
+  network has the same secret, so another connected app could send this request too. One more reason to
+  [only connect apps you trust](#good-to-know).
 
 ## The `/health` address
 
@@ -180,22 +233,36 @@ private data out of the answer.
 
   app.Use(async (context, next) =>
   {
-      var user = "paul"; // on your PC, without the website
+      var (id, user) = ("1", "paul"); // on your PC, without the website
+      var isInternal = context.Request.Path.StartsWithSegments("/internal");
+      if (isInternal && context.Request.PathBase.HasValue)
+      {
+          context.Response.StatusCode = 404; // came through /core/notes/app, so from a browser
+          return;
+      }
       if (!string.IsNullOrEmpty(secret))
       {
+          id = context.Request.Headers["X-Core-User-Id"].ToString();
           user = context.Request.Headers["X-Core-User"].ToString();
-          if (context.Request.Headers["X-Core-Secret"] != secret || user == "")
+          // core:delete sends the secret, but no user
+          if (context.Request.Headers["X-Core-Secret"] != secret || (!isInternal && (id == "" || user == "")))
           {
               context.Response.StatusCode = 403;
               return;
           }
       }
-      context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, user)], "Core"));
+      context.User = new ClaimsPrincipal(new ClaimsIdentity(
+          [new Claim(ClaimTypes.NameIdentifier, id), new Claim(ClaimTypes.Name, user)], "Core"));
       await next();
   });
 
   app.UseAntiforgery();
   app.MapGet("/health", () => "ok"); // the website asks this before it shows the frame
+  app.MapDelete("/internal/users/{id:long}", (long id, string? name) =>
+  {
+      // core:delete asks this: delete everything stored for this user id here, then confirm
+      return Results.NoContent();
+  });
   app.MapStaticAssets();
   app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
   app.Run();
@@ -260,7 +327,8 @@ private data out of the answer.
   }
   ```
 
-- [ ] Saving data per person? Store this name (or an id that belongs to it) with every entry.
+- [ ] Saving data per person? Store the **id** with every entry, not the name:
+      `User.FindFirst(ClaimTypes.NameIdentifier)?.Value`. A name can be used again by someone new, an id can't.
 
 ## Step 6: `Dockerfile`
 
@@ -321,8 +389,9 @@ private data out of the answer.
 - [ ] Keep the service name `notes-web`. All apps share the network, so every name on it has to be
       different. Never call it just `web`: that's the website's name, and Caddy could send the
       website's requests to your app.
-- [ ] Only the container that Caddy talks to joins `apps`. An API or a database container leaves out the
-      `networks:` line, so it stays private to the group.
+- [ ] Only the containers the website talks to join `apps`: the one Caddy forwards to, and the one in
+      `appData.ts` if that's another one. A database container leaves out the `networks:` line, so it stays
+      private to the group.
 - [ ] Leave out `ports:`. Only Caddy should be able to reach the app.
 - [ ] A SQLite file goes in `/data`, for example `Data Source=/data/notes.db`. Everything outside
       `/data` and `/tmp` is read-only.
