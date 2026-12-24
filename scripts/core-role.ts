@@ -3,22 +3,18 @@
  *
  * Changes a user's role. Takes effect on their next page load.
  */
-import { auth } from "../src/core/server/auth";
-import { ROLES, checkName, findUserByName, migrate, run, type Role } from "./lib";
+import type { Role } from "../src/core/modules";
+import { ROLES, setRole } from "../src/core/server/accounts";
+import { accountArg, log, nameArg, run } from "./lib";
 
 run(async () => {
   // Read and check the arguments: name and role
-  const [nameArg, roleArg] = process.argv.slice(2).map((a) => a.trim());
-  const name = checkName(nameArg, "npm run core:role <name> <admin|member>");
-  if (!ROLES.includes(roleArg as Role)) throw new Error("Role must be admin or member.");
+  const usage = "npm run core:role <name> <admin|member>";
+  nameArg(usage);
+  const role = process.argv[3]?.trim() as Role;
+  if (!ROLES.includes(role)) throw new Error("Role must be admin or member.");
 
-  // Find the user
-  await migrate();
-  const user = await findUserByName(name);
-  if (!user) throw new Error(`No user called "${name}". See all with: npm run core:users`);
-
-  // Save the new role
-  const ctx = await auth.$context;
-  await ctx.internalAdapter.updateUser(user.id, { role: roleArg });
-  console.log(`${user.name}: role set to ${roleArg}.`);
+  const user = await accountArg(usage);
+  setRole(user.id, role, log);
+  console.log(`${user.name}: role set to ${role}.`);
 });

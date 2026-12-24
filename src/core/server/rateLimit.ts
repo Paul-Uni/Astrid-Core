@@ -40,3 +40,16 @@ export function recordFailure(ip: string, now = Date.now()) {
 export function clearFailures(ip: string) {
   failures.delete(`ip:${ip}`);
 }
+
+/**
+ * One try at something that needs a code from someone already signed in
+ * (stepUp.ts): 5 wrong ones in 15 minutes, per key, apart from the login's
+ * counters. Counts as failed until `succeeded()` is called. `wait` = seconds,
+ * 0 if allowed.
+ */
+export function attempt(key: string, now = Date.now()) {
+  const list = recent(key, now);
+  if (list.length >= PER_IP) return { wait: Math.ceil((WINDOW_MS - (now - list[0]!)) / 1000), succeeded: () => {} };
+  list.push(now);
+  return { wait: 0, succeeded: () => void failures.delete(key) };
+}

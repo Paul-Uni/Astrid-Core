@@ -43,9 +43,8 @@ Four containers, each a small separate computer that Docker runs, in two groups:
 
 **How the groups reach each other.** Containers only see each other when they're on the same Docker
 network. Each group has a private one. A third network, `astrid-core-apps`, is shared: `caddy` and
-`tracker-web` are on it, and for deleting a user `tracker-api` and (only while a command runs) the
-website's `setup`. Caddy forwards only to `tracker-web`, never to `tracker-api`, and Tracker can't reach
-`web` directly. The network belongs to neither group, so
+`tracker-web` are on it, and `tracker-api` for the desktop app and for deleting a user. Tracker can't
+reach `web` directly, and `web` can't reach Tracker: both go through Caddy's internal port 8081. The network belongs to neither group, so
 stopping one never takes it away from the other.
 
 What each container does:
@@ -88,9 +87,19 @@ Who gets what from Caddy:
 | Path | Goes to |
 |---|---|
 | `/core/tracker/app/…` | **tracker-web**, but only after the gate says yes |
-| `/core/tracker/app/internal/…` | blocked (404): only `core:delete` may ask that, inside Docker |
+| `/core/tracker/api/…` | **tracker-api**, without the gate: Tracker on the desktop has its own login (a token per device). Caddy removes the login cookie and all `X-Core-…` headers |
+| `/core/tracker/app/internal/…`, `/core/tracker/api/internal/…` | blocked (404): only the website may ask that, inside Docker |
+| `/internal/…` | blocked (404): the website's answers for apps, only through port 8081 |
 | `/core/gate/…` | blocked from outside (404); only Caddy may ask it |
 | everything else | **web** (the website) |
+
+Inside Docker only, Caddy also listens on port **8081**, where website and Tracker ask each other two things
+([`CORE.md`, section 7](CORE.md#7-the-sidebar-and-who-sees-what-srccoremodulests)):
+
+| Path on `caddy:8081` | Question |
+|---|---|
+| `GET /app-access/tracker/<id>` | Tracker to the website: may this account still use you? |
+| `DELETE /app-data/tracker/<id>` | The website to Tracker: delete everything of this user |
 
 **Why Caddy, and not Next.js forwarding the requests itself?** This way the website never carries
 Tracker's traffic, so its security headers and its `proxy.ts` don't get in Tracker's way.
@@ -146,7 +155,7 @@ So "who you are" comes from `core.db`, "what you tracked" lives in `tracker.db`.
 
 Things to know:
 
-- Deleting a website user (`core:delete`) deletes their Tracker data too. The website asks `tracker-api`
+- Deleting a website user (`core:delete`, or Delete on the Accounts page) deletes their Tracker data too. The website asks `tracker-api`
   first and only deletes the account after Tracker has confirmed
   ([the request](CONNECT-AN-APP.md#deleting-a-user)). So Tracker has to be running, in a version that knows
   this request and has `tracker-api` on the `astrid-core-apps` network. Otherwise the account stays and the
@@ -184,15 +193,17 @@ There are two **front ends**, built from the same shared UI code (`src/Tracker.U
 Neither of them touches a database. Both talk to **Tracker.Api** over HTTP, and only the API reads
 and writes SQLite. So which data you see depends on **which API** the front end talks to:
 
-- The Docker `tracker-api` keeps its file in the Docker volume. It isn't reachable from outside
-  Docker (no port).
+- The Docker `tracker-api` keeps its file in the Docker volume. It has no port of its own; the only way
+  in from outside is `/core/tracker/api/*` through Caddy.
 - When you run `Tracker.Api` yourself with `dotnet run`, it uses its own file on your disk, and the
   MAUI app talks to that one (`TrackerApi:BaseAddress`, default `http://localhost:5080`).
 
-**Planned:** the two become one when the Pi opens the API to the MAUI app under
-`/core/tracker/api/*`. The app has no browser session, so that path skips the gate and the API
-checks a token per device instead. The Caddy block for it is already in the `Caddyfile` as a
-comment. Keep that path free in Next.
+**Connecting the app:** the app shows a code and opens `/core/tracker/app/connect?code=…` in the browser.
+You sign in on the website if needed and land back on that page with the code, then press Connect. The app
+gets a token for this device and uses `/core/tracker/api/*` from then on. Tracker asks the website about the
+account at most once a minute, so a lock, a new password or a 2FA reset disconnects the app. This needs
+`CORE_ACCOUNT_CHECK_URL=http://caddy:8081/app-access/tracker` in Tracker's `.env`. How far the app's side is:
+Tracker's README. Keep the path free in Next.
 
 ## 5. One-time setup on a PC
 
@@ -316,7 +327,7 @@ docker compose logs -f web caddy
 | "Tracker is currently out of service" | `docker ps` doesn't list both Tracker containers, `tracker-web` can't reach `tracker-api`, `CORE_APP_SECRET` isn't the same for Caddy and Tracker, or the Tracker image is older than its `/health` address (rebuild it) |
 | `network astrid-core-apps declared as external, but could not be found` | The shared network is missing on this computer: `docker network create astrid-core-apps` |
 | Tracker shows, but no button does anything | `blazor.web.js` is missing in the image (404 in the browser's network tab). `RequiresAspNetWebAssets` in `Tracker.Web.csproj` has to stay: Docker restores the packages before it copies the pages, and without that line .NET thinks the script isn't needed |
-| `core:delete` says "Tracker didn't confirm" | Tracker isn't running, or its version doesn't know the request yet. The reason is in the message; the account is still there |
+| Deleting a user says "Tracker didn't confirm" | Tracker isn't running, the website's Caddy isn't (or wasn't restarted after a `Caddyfile` change), or its version doesn't know the request yet. The reason is in the message; the account is still there |
 | 403 inside the frame | `CORE_APP_SECRET` isn't the same for Caddy and Tracker |
 | The frame is white | `color-scheme: dark` is missing on `:root` in Tracker, so the browser paints its own white background |
 | Everything reacts slowly in Tracker | The live connection may have fallen back to long polling, see lesson 2 below |

@@ -8,7 +8,7 @@ import { CORE_HOME, SIDEBAR_COOKIE, type CoreGroup } from "@/core/modules";
 import { Icon, type IconName } from "@/core/ui/icons";
 
 /** Icon per sidebar group (modules.ts group id). Groups without one get the widgets icon. */
-const GROUP_ICON: Record<string, IconName> = { projects: "widgets", system: "settings" };
+const GROUP_ICON: Record<string, IconName> = { projects: "widgets", system: "settings", admin: "person" };
 
 /**
  * Text next to an icon. In the rail it fades out while sliding a little toward

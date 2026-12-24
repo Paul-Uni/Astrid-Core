@@ -39,21 +39,34 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 - [ ] **Page**: copy the folder `src/app/(core)/core/tracker` to `src/app/(core)/core/notes`. In its
       `page.tsx`, change `tracker` to `notes` and `Tracker` to `Notes` in all places. The name is what
       the "Notes is currently out of service" box says.
-- [ ] **`src/core/server/appData.ts`**: say which container deletes a user's data
-      ([Deleting a user](#deleting-a-user)). Without a line here, `core:delete` refuses to delete anyone.
+- [ ] **Its own secret**: add `NOTES_APP_SECRET=` to the website's `.env`, with a new value
+      (`openssl rand -base64 32`), and to the `caddy` service in `compose.yaml`:
+
+  ```yaml
+  NOTES_APP_SECRET: ${NOTES_APP_SECRET:?set NOTES_APP_SECRET in .env}
+  ```
+
+  Never reuse another app's secret: with it, Notes could delete that app's data.
+- [ ] **`src/core/server/appData.ts`**: name that secret, and say whether the app stores data per user
+      ([Deleting a user](#deleting-a-user)). Without a line here, nobody can be deleted.
 
   ```ts
-  "/core/notes": "notes-web:8080",   // or null, if Notes stores nothing per user
+  "/core/notes": { secret: "NOTES_APP_SECRET", storesUsers: true },
   ```
 
 - [ ] **`Caddyfile`**: copy the whole `handle /core/tracker/app/* { ... }` block, paste it below the
-      original, and change three things:
+      original, and change four things:
 
   | Tracker | Notes |
   |---|---|
   | `handle /core/tracker/app/*` | `handle /core/notes/app/*` |
   | `uri /core/gate/tracker` | `uri /core/gate/notes` |
   | `reverse_proxy tracker-web:8080` | `reverse_proxy notes-web:8080` |
+  | `{env.CORE_APP_SECRET}` | `{env.NOTES_APP_SECRET}` |
+
+  If Notes stores data per user, do the same with the `handle /app-data/tracker/*` block under `:8081`
+  (`tracker-api:8080` becomes `notes-web:8080`). Only an app with its own login outside the browser also
+  needs the `/app-access/tracker/*` and `/core/tracker/api/*` blocks.
 
   Leave the other lines as they are. [`TRACKER.md`, section 9](TRACKER.md#9-lessons-from-building-it-10-dec-2026)
   explains why they're there.
@@ -90,10 +103,10 @@ replace `notes` / `Notes` / `NOTES` with your app's name everywhere.
 
 | Problem | Look at |
 |---|---|
-| "Notes is currently out of service" | `/core/notes/app/health` has to answer 200. Open it in the browser: 502 = the app isn't running, isn't on port 8080, isn't on the `astrid-core-apps` network or has another name than `notes-web`; 403 = not the same `CORE_APP_SECRET`; 404 = no `/health` in the app, or the name after `/core/gate/` in the `Caddyfile` |
+| "Notes is currently out of service" | `/core/notes/app/health` has to answer 200. Open it in the browser: 502 = the app isn't running, isn't on port 8080, isn't on the `astrid-core-apps` network or has another name than `notes-web`; 403 = not the same secret; 404 = no `/health` in the app, or the name after `/core/gate/` in the `Caddyfile` |
 | 404 in the frame | `app: true` in `modules.ts`, or the name after `/core/gate/` in the `Caddyfile` |
-| `core:delete` says "didn't confirm" | "no answer": the app isn't running, or its container isn't on `astrid-core-apps` under the name in `appData.ts`. A number: what the app answered instead of 204 (404 = it has no such address yet, 403 = not the same `CORE_APP_SECRET`) |
-| 403 in the frame | The app and Caddy don't have the same `CORE_APP_SECRET` |
+| Deleting a user says "didn't confirm" | "isn't running": the app is off, or its container isn't on `astrid-core-apps` under the name in the `Caddyfile`. "no answer from caddy": the website isn't running, or Caddy wasn't restarted after a change. A number: what came back instead of 204 (400 = no block for it under `:8081`, 404 = the app has no such address yet, 403 = not the same secret) |
+| 403 in the frame | The app's `CORE_APP_SECRET` and its secret in the website's `.env` aren't the same |
 | Page loads without styles or scripts | The app doesn't use the `/core/notes/app/` prefix |
 | Frame is white | `color-scheme: dark` is missing in the app's CSS (the design kit sets it) |
 
@@ -109,7 +122,7 @@ like Tracker.
 - It lives under `/core/notes/app/`. Caddy passes on the full path.
 - It answers **200** at `/core/notes/app/health` when it's usable, and 503 when a part it needs (its API,
   its database) is missing. Anything but 200 shows "Notes is currently out of service".
-- It answers **403** if the header `X-Core-Secret` isn't the same as `CORE_APP_SECRET`.
+- It answers **403** if the header `X-Core-Secret` isn't the same as `CORE_APP_SECRET` in its own `.env`.
 - It knows who you are from two headers, and has no login of its own:
 
   | Header | What | Use it for |
@@ -123,10 +136,11 @@ like Tracker.
 
 ## Deleting a user
 
-`npm run core:delete <name>` first asks every app to delete what it stores about that user. Only when all
-of them confirm does the website delete the account. The addresses are in `src/core/server/appData.ts`.
+Deleting an account (`npm run core:delete <name>`, or Delete on the Accounts page) first asks every app to delete what it stores about that user. Only when all
+of them confirm does the website delete the account. Which apps: `src/core/server/appData.ts`.
 
-The request, sent inside Docker over the `astrid-core-apps` network (here for Tracker):
+The website sends `DELETE http://caddy:8081/app-data/tracker/<user id>?name=<user name>` to Caddy's internal
+port, and Caddy passes it on over the `astrid-core-apps` network. This is what arrives (here for Tracker):
 
 ```
 DELETE http://tracker-api:8080/internal/users/<user id>?name=<user name>
@@ -138,7 +152,7 @@ X-Core-Secret: <CORE_APP_SECRET>
   **without** a linked id, never one that belongs to another id.
 - There is no `X-Core-User` or `X-Core-User-Id` header and no body.
 
-| Answer | Means | What `core:delete` does |
+| Answer | Means | What the website does |
 |---|---|---|
 | 204 | Everything is deleted, or there was nothing | Goes on to the next app, then deletes the account |
 | Anything else (also 200 or a redirect) | Not deleted | Stops, says why. The account stays |
@@ -155,9 +169,27 @@ What the app has to do:
   it to *every* request a signed-in person makes under `/core/notes/app/`. The `Caddyfile` therefore answers
   404 to `/core/<app>/app/internal/…` (the `respond @internal 404` line, keep it when you copy the block).
   The app should check it too, as in the code in [step 2](#step-2-programcs).
-- Its container has to be on the `astrid-core-apps` network under the name in `appData.ts`. Every app on that
-  network has the same secret, so another connected app could send this request too. One more reason to
-  [only connect apps you trust](#good-to-know).
+- Its container has to be on the `astrid-core-apps` network under the name in the `Caddyfile`. Other apps on
+  that network can reach it too, so its secret has to be its own.
+
+## May this account still use the app?
+
+Only for an app with its **own login outside the browser**, like Tracker on the desktop. Its requests don't pass
+the gate, so the app asks the website, at most about once a minute per user:
+
+```
+GET http://caddy:8081/app-access/tracker/<user id>
+X-Core-Secret: <the app's secret>
+```
+
+| Answer | Means | What the app does |
+|---|---|---|
+| 200 `{ "id": 2, "name": "kitty", "devicesValidFrom": "2026-12-24T00:30:54.123Z" }` | Yes | Accepts app logins made at or after `devicesValidFrom`, refuses older ones |
+| 404 **with** `X-Core-Access: refused` | No: deleted, locked, or no access to this app | Signs the user's devices out |
+| Anything else (also a 404 without that header), or no answer | Unknown | Doesn't sync for now, signs nobody out, deletes nothing |
+
+`devicesValidFrom` moves to "now" with a lock, a new password and a 2FA reset. Code:
+`src/app/internal/app-access/[app]/[id]/route.ts`.
 
 ## The `/health` address
 
@@ -384,13 +416,13 @@ private data out of the answer.
     notes-data:
   ```
 
-- [ ] Next to it, a `.env` with `CORE_APP_SECRET=` and the same value as in the website's `.env`.
+- [ ] Next to it, a `.env` with `CORE_APP_SECRET=` and the value of `NOTES_APP_SECRET` from the website's `.env`.
       Add `.env` to `.gitignore` and `.dockerignore`.
 - [ ] Keep the service name `notes-web`. All apps share the network, so every name on it has to be
       different. Never call it just `web`: that's the website's name, and Caddy could send the
       website's requests to your app.
-- [ ] Only the containers the website talks to join `apps`: the one Caddy forwards to, and the one in
-      `appData.ts` if that's another one. A database container leaves out the `networks:` line, so it stays
+- [ ] Only the containers the website talks to join `apps`: the one Caddy forwards to, and the one that
+      deletes user data if that's another one. A database container leaves out the `networks:` line, so it stays
       private to the group.
 - [ ] Leave out `ports:`. Only Caddy should be able to reach the app.
 - [ ] A SQLite file goes in `/data`, for example `Data Source=/data/notes.db`. Everything outside

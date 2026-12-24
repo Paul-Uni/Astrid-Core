@@ -2,11 +2,7 @@
 
 import { useActionState } from "react";
 import { twoFactorSetup, type TwoFactorState } from "@/core/actions";
-
-const FIELD =
-  "w-full max-w-[22rem] border border-vex-cyan/60 bg-void/55 px-4 py-3 font-mono text-body-m text-ice outline-none transition-colors duration-[var(--dur-hover)] placeholder:text-ice/60 focus:border-vex-cyan";
-const BUTTON =
-  "h-11 border border-vex-cyan/60 px-5 font-mono text-mono-label uppercase text-vex-cyan transition-colors duration-[var(--dur-hover)] hover:border-vex-cyan hover:bg-vex-cyan/10 disabled:opacity-50";
+import { BUTTON, FIELD } from "@/core/ui/form";
 
 /**
  * Saves the backup codes as a Markdown file. Built in the browser (Blob), so the

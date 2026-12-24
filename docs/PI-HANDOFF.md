@@ -129,7 +129,7 @@ docker compose run --rm setup npm run core:users           # check
 ```
 
 All other scripts work the same way (`core:password`, `core:role`,
-`core:delete`, `core:reset-2fa`), see `src/core/README.md`.
+`core:delete`, `core:reset-2fa`, `core:lock`), see `src/core/README.md`.
 
 Start the site without the tunnel first and check the logs:
 
@@ -235,7 +235,8 @@ website database gives out user numbers that the old Tracker data already uses
 
 1. Clone the Tracker repo next to the website, for example to `/srv/tracker`.
 2. In that folder, `cp .env.example .env`, `chmod 600 .env`, and fill in `CORE_APP_SECRET` with the same
-   value as in the website's `.env`.
+   value as in the website's `.env`. For Tracker on the desktop, also set
+   `CORE_ACCOUNT_CHECK_URL=http://caddy:8081/app-access/tracker`.
 3. Still in that folder:
 
    ```bash

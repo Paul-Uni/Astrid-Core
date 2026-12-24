@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/core/server/auth";
+import { auth, isLocked } from "@/core/server/auth";
 import { audit } from "@/core/server/audit";
 import { clientIp } from "@/core/server/session";
 import { clearFailures, recordFailure, retryAfter } from "@/core/server/rateLimit";
@@ -56,7 +56,8 @@ export async function submitPassword(_: LoginState, form: FormData): Promise<Log
   const user = userId ? await ctx.internalAdapter.findUserById(userId) : null;
 
   let result: Awaited<ReturnType<typeof auth.api.signInEmail>> | null = null;
-  if (user) {
+  const locked = Boolean(user && isLocked(user.id));
+  if (user && !locked) {
     try {
       result = await auth.api.signInEmail({ body: { email: user.email, password }, headers: await headers() });
     } catch {
@@ -64,9 +65,9 @@ export async function submitPassword(_: LoginState, form: FormData): Promise<Log
     }
   }
   if (!result) {
-    // Same answer for every failure: wrong password, anything.
+    // Same answer for every failure: wrong password, locked account, anything.
     recordFailure(ip);
-    await audit("password_fail");
+    await audit("password_fail", locked ? user!.id : null, locked ? "account locked" : null);
     return { step: "password", error: DENIED };
   }
 

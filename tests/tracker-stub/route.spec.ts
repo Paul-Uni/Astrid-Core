@@ -51,9 +51,27 @@ test("an app page opened while signed out comes back after the login, with its q
 
 test("the address core:delete uses can't be reached from a browser, even as admin", async ({ page }) => {
   await signIn(page, admin.password);
-  for (const path of ["app/internal/users/1", "app/INTERNAL/users/1", "app/%69nternal/users/1", "app//internal/users/1", "app/x/../internal/users/1", "app/x/%2e%2e/internal/users/1", "app%2finternal/users/1", "app/internal%2fusers/1", "api/internal/users/1"]) {
+  for (const path of ["app/internal/users/1", "app/INTERNAL/users/1", "app/%69nternal/users/1", "app//internal/users/1", "app/x/../internal/users/1", "app/x/%2e%2e/internal/users/1", "app%2finternal/users/1", "app/internal%2fusers/1", "api/internal/users/1", "api/INTERNAL/users/1", "api//internal/users/1", "api/x/../internal/users/1", "api/x/%2e%2e/internal/users/1", "api%2finternal/users/1", "api/x/internal/users/1", "api/..%2finternal/users/1"]) {
     const res = await page.request.delete(`/core/tracker/${path}?name=x`, { maxRedirects: 0 });
     expect([404, 405], path).toContain(res.status());
+  }
+});
+
+test("the desktop app's address needs no login, and nothing that would vouch for someone gets through", async ({ page, request }) => {
+  await signIn(page, admin.password); // so the browser has the login cookie
+  const headers = { "X-Core-User": "paul", "X-Core-User-Id": "1", "X-Core-Secret": "guess", Authorization: "Bearer token", "CF-Connecting-IP": "203.0.113.7" };
+  for (const from of [page.request, request]) {
+    const res = await from.get("/core/tracker/api/device", { headers, maxRedirects: 0 });
+    expect(res.status()).toBe(200);
+    const arrived = (await res.text()).toLowerCase();
+    expect(arrived).toContain("/core/tracker/api/device\n");
+    expect(arrived).toContain("authorization: bearer token");
+    expect(arrived).toContain("cf-connecting-ip: 203.0.113.7");
+    expect(arrived).not.toMatch(/^(cookie|x-core)/m);
+  }
+  // The answers for the apps are not open to the outside
+  for (const path of ["/internal/app-access/tracker/1", "/Internal/app-access/tracker/1", "/%69nternal/app-access/tracker/1"]) {
+    expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
   }
 });
 

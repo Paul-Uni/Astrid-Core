@@ -10,10 +10,17 @@ const LABEL: Record<AuditEvent, string> = {
   logout: "signed out",
   "2fa_on": "2fa turned on",
   "2fa_reset": "2fa reset",
+  account_add: "account added",
+  account_password: "new password",
+  account_role: "role changed",
+  account_lock: "account locked",
+  account_unlock: "account unlocked",
+  account_delete: "account deleted",
+  account_delete_failed: "delete failed",
 };
 
 /** Failures and lockouts stand out; everything else stays quiet. */
-const ALERT = new Set<AuditEvent>(["password_fail", "code_fail", "locked_out", "2fa_reset"]);
+const ALERT = new Set<AuditEvent>(["password_fail", "code_fail", "locked_out", "2fa_reset", "account_lock", "account_delete", "account_delete_failed"]);
 
 const fmt = (ms: number) =>
   new Date(ms).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Berlin" });
@@ -61,6 +68,7 @@ export function ActivityLog({ rows }: { rows: AuditRow[] }) {
               <td className={`pr-6 py-1 whitespace-nowrap ${ALERT.has(r.event) ? "text-dusk-pink" : ""}`}>
                 {LABEL[r.event] ?? r.event}
                 {r.detail && <span className="text-ice/50"> ({r.detail})</span>}
+                {r.actorName && <span className="text-ice/50"> by {r.actorName}</span>}
               </td>
               <td className="pr-6 py-1">{r.userName ?? "-"}</td>
               <td className="pr-6 py-1">{r.ip}</td>

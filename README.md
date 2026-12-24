@@ -79,7 +79,8 @@ src/
     store/ hooks/ tokens/  scroll + core state, hooks, station data
   core/                 the private side: login, sessions, roles, /core UI (see src/core/README.md)
   proxy.ts              first gate in front of /core
-scripts/      core:setup (database), core:add, core:password, core:role, core:delete, core:reset-2fa, core:users,
+scripts/      core:setup (database), core:add, core:password, core:role, core:delete, core:reset-2fa, core:lock,
+              core:unlock, core:users,
               design-kit.mjs (npm run kit)
 public/       icons and static images served as-is (Next.js needs this name; not the same as src/orbit)
   materials/design-kit/  the site's look as plain CSS/HTML for other apps (Tracker, Blazor etc.),

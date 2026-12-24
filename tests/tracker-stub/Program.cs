@@ -15,6 +15,11 @@ if (string.IsNullOrEmpty(secret)) throw new InvalidOperationException("CORE_APP_
 // app strips this prefix itself and writes it back into every link it makes.
 app.UsePathBase("/core/tracker/app");
 
+// The desktop app's address: comes without the login and without any X-Core header.
+// Shows what arrived, so the tests can see that Caddy removed the rest.
+app.Map("/core/tracker/api", api => api.Run(ctx => ctx.Response.WriteAsync(
+    $"{ctx.Request.PathBase}{ctx.Request.Path}\n" + string.Join("\n", ctx.Request.Headers.Select(h => $"{h.Key}: {h.Value}")))));
+
 app.Use(async (ctx, next) =>
 {
     // Only Caddy knows the secret. Anything else (another container, a forged

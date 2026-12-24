@@ -98,3 +98,6 @@ src/orbit/intro/script.generated.ts
 
 # Obsidian settings, personal to each PC
 .obsidian/
+
+# Paul's own to-do list, stays on the PC
+/docs/TODO.md

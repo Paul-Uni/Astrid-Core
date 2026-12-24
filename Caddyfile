@@ -7,27 +7,35 @@
 }
 
 :80 {
-	# Addresses only the website's own scripts may call, inside Docker (core:delete
-	# asks an app to delete a user there). Caddy adds the secret to every request
-	# below, so from a browser these have to stop here.
-	@internal path_regexp (?i)^/core/[^/]+/(app|api)/internal(/|$)
+	# Addresses only the website itself may call, inside Docker (it asks an app to
+	# delete a user there, see port 8081 below). Caddy adds the secret to every
+	# request here, so from a browser these have to stop here.
+	@internal path_regexp (?i)^/core/[^/]+/(app|api)/(.*/)?internal(/|$)
 
 	# The gate route is only for Caddy. Browsers get a plain 404.
 	handle /core/gate/* {
 		respond 404
 	}
 
-	# Later: the MAUI app talks to the Tracker Api here, with its own device
-	# token and without a browser session. Keep this path free in Next.
-	# handle /core/tracker/api/* {
-	# 	route {
-	# 		respond @internal 404
-	# 		request_header -X-Core-User # this path has no gate: nobody vouches for these
-	# 		request_header -X-Core-User-Id
-	# 		request_header -X-Core-Secret
-	# 		reverse_proxy tracker-api:8080
-	# 	}
-	# }
+	# The website's answers for the apps: only through port 8081 below.
+	handle /internal/* {
+		respond 404
+	}
+
+	# Tracker on the desktop: its own login (a device token in "Authorization"), so
+	# no browser session is asked for here. Nobody vouches for the caller, so
+	# everything that would look like it is thrown away, the website's login cookie
+	# too. Tracker checks the token, and asks port 8081 about the account.
+	handle /core/tracker/api/* {
+		route {
+			respond @internal 404
+			request_header -X-Core-User
+			request_header -X-Core-User-Id
+			request_header -X-Core-Secret
+			request_header -Cookie
+			reverse_proxy tracker-api:8080
+		}
+	}
 
 	# Tracker (CAstrid.Web). Every request, the start of the live WebSocket
 	# included, first asks Next "is this browser signed in and allowed to see Tracker?".
@@ -58,5 +66,60 @@
 	# Everything else: the website, as before.
 	handle {
 		reverse_proxy web:3000
+	}
+}
+
+# The internal door between website and apps. Only containers can reach it: the
+# port is never published, and the tunnel only knows caddy:80.
+#
+# One block per app. Each app has its own secret, so an app can't ask about, or
+# delete, anything of another one. The caller has to send that secret itself:
+# unlike above, Caddy only compares it here and never adds it.
+#
+# A wrong address or method gets a 400, never a 404: for "may this account still
+# use you?" a 404 means no, and that signs the user's apps out.
+:8081 {
+	# Tracker asks: may this account still use you?
+	#   GET /app-access/tracker/<user id>
+	# "No" is a 404 with X-Core-Access: refused, sent only by the website itself.
+	handle /app-access/tracker/* {
+		route {
+			@stranger not header X-Core-Secret {env.CORE_APP_SECRET}
+			respond @stranger 403
+			@ask {
+				method GET
+				path_regexp id ^/app-access/tracker/([0-9]+)$
+			}
+			handle @ask {
+				rewrite * /internal/app-access/tracker/{re.id.1}
+				reverse_proxy web:3000
+			}
+			respond 400
+		}
+	}
+
+	# The website asks Tracker: delete everything of this user.
+	#   DELETE /app-data/tracker/<user id>?name=<name>
+	# Nothing else is passed on, and no X-Core-User headers: Tracker refuses them here.
+	handle /app-data/tracker/* {
+		route {
+			@stranger not header X-Core-Secret {env.CORE_APP_SECRET}
+			respond @stranger 403
+			@delete {
+				method DELETE
+				path_regexp id ^/app-data/tracker/([0-9]+)$
+			}
+			handle @delete {
+				request_header -X-Core-User
+				request_header -X-Core-User-Id
+				rewrite * /internal/users/{re.id.1}?name={query.name}
+				reverse_proxy tracker-api:8080
+			}
+			respond 400
+		}
+	}
+
+	handle {
+		respond 400
 	}
 }

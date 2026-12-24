@@ -36,4 +36,5 @@ npx playwright test -c tests/tracker-stub
 ```
 
 Delete them afterwards with `docker compose run --rm setup npm run core:delete gate-admin` (and
-`gate-member`) while the stub is running: it also answers to `tracker-api` and confirms the delete.
+`gate-member`) while the stub is running: it also answers to `tracker-api` and confirms the delete. One admin has to stay, so
+make sure there is another one first.

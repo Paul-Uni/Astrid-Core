@@ -344,13 +344,13 @@ What's listed comes from `src/core/modules.ts`, the icons from `src/core/ui/icon
 
 | Entry | Full width | Rail |
 | --- | --- | --- |
-| Group (Projects = Widgets icon, System = Settings icon) | 40px row: icon 20px, label (Mono/Label uppercase, ice 0.8), `▸` on the right that rotates 90° over `--dur-ui` when open. No margins between sections, so the space above and below an open section's pages is equal | Icon only, 24px, label as `title` tooltip. A click expands the sidebar with that group open |
+| Group (Projects = Widgets icon, System = Settings icon, Admin = Person icon) | 40px row: icon 20px, label (Mono/Label uppercase, ice 0.8), `▸` on the right that rotates 90° over `--dur-ui` when open. No margins between sections, so the space above and below an open section's pages is equal | Icon only, 24px, label as `title` tooltip. A click expands the sidebar with that group open |
 | Page without an icon | 32px row under the group label: Body/M, ice 0.75, 8px rotated-square marker | Folds away |
 | Page with its own icon (`icon` in `modules.ts`; Astrid = the logo's dark outline and eye as a one-color pixel icon, `crispEdges`; Tracker = Material Payments, Paul 2026-12-11) | 40px row like the groups: icon in the group-icon column, label (Body/M, ice 0.75) under the group label | Stays, under its group's icon, so Projects shows Widgets, Astrid, Tracker, then System's Settings |
 | Planned page | Ice 0.35, dashed marker (or its icon), Mono/Data `soon`, not clickable | With an icon: stays, dimmed |
 | Home (`CORE_HOME` in `modules.ts`, the /core start page) and Sign out | Bottom block above a cyan 0.15 rule, Mono/Label. Home ice 0.85, Sign out (Logout icon) dusk-pink | Icons only |
 
-In System, Security comes before Server (Server is admin-only).
+In System, Security comes before Server (Server is admin-only). Admin (Accounts) comes last and only shows for admins.
 
 States for every entry (`core-nav` utility):
 
@@ -361,7 +361,9 @@ States for every entry (`core-nav` utility):
 
 - H1 in Pixel Heading/M, then `CorePanel`s: void 0.6, cyan 0.2 border, Pixel/Label title, Mono/Data key/value rows (key ice 0.6, value ice).
 - **App not available** (`AppFrame`, any connected app): instead of the frame, one glass panel (`--panel-*`, corner brackets, padding 32/40) in the middle of the content area with a single line in Pixel Heading/S, ice: `<App> is currently out of service`. No reload button: the frame returns by itself.
-- **Activity table** on Security (`ActivityLog`, admins only): Mono/Data, columns when · event · user · from (IP) · location (`Deutschland, Frankfurt am Main`) · device. Header row ice 0.6, time ice 0.7, failures, lockouts and 2FA resets in dusk-pink, detail in brackets ice 0.5. Scrolls sideways if too wide.
+- **Activity table** on Security (`ActivityLog`, admins only): Mono/Data, columns when · event · user · from (IP) · location (`Deutschland, Frankfurt am Main`) · device. Header row ice 0.6, time ice 0.7, failures, lockouts, 2FA resets, locks and deletions in dusk-pink, detail in brackets and `by <admin>` ice 0.5. Scrolls sideways if too wide.
+- **Accounts** (`/core/admin`, `src/core/admin/AccountList.tsx`): table in Mono/Data (id · name · role · 2fa · status), rows split by cyan 0.1 lines; `off` and `locked` in dusk-pink. On phones the columns move under the name. Each row has a `Manage` button (36px, cyan 0.4 border) with a menu: void, cyan 0.4 border, 40px rows in Body/M, the highlighted one cyan 0.1, Delete in dusk-pink.
+- **Dialog** (Accounts): void, cyan 0.4 border, at most 30rem wide, over core-void at 80%, fading over `--dur-fade`. Title Pixel/Title, text Body/M, fields and buttons from `src/core/ui/form.ts`. What can't be undone has the dusk-pink button (`BUTTON_DANGER`), never magenta.
 - **Pager:** 15 rows per page; under the table in Mono/Data `← newer · 16–30 of 74 · page 2/5 · older →` (links ice 0.85 with the `core-nav` pink hover, the count ice 0.6, an end that doesn't exist ice 0.3). Hidden when everything fits on one page.
 
 ## Deliberate deviations from default design rules

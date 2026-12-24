@@ -68,6 +68,12 @@ export const CORE_GROUPS: CoreGroup[] = [
       { label: "Server", href: "/core/system" },
     ],
   },
+  {
+    // Admins only: no `allow`. Changing anything there also needs a 2FA code.
+    id: "admin",
+    label: "Admin",
+    items: [{ label: "Accounts", href: "/core/admin" }],
+  },
 ];
 
 export type Viewer = { name: string; role?: string | null };

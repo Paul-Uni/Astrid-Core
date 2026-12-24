@@ -2,6 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import type { Statement } from "better-sqlite3";
 import { db } from "./auth";
+import { ensureAuditLog, writeLog, type AuditEvent, type Log } from "./auditLog";
 import { clientIp } from "./session";
 
 /**
@@ -13,15 +14,7 @@ import { clientIp } from "./session";
  * logged in, and how often a wrong password or code was tried. Only admins see it.
  * Never stored: passwords, codes or anything typed into the form.
  */
-export type AuditEvent =
-  | "login" // fully signed in (detail says how: password / totp / backup / trusted device)
-  | "password_ok" // right password, 2FA code still to come
-  | "password_fail" // wrong password (no user known)
-  | "code_fail" // wrong 2FA or backup code
-  | "locked_out" // rate limit hit
-  | "logout"
-  | "2fa_on"
-  | "2fa_reset"; // turned off with `npm run core:reset-2fa` (ip "command line")
+export type { AuditEvent } from "./auditLog";
 
 export type AuditRow = {
   id: number;
@@ -29,6 +22,8 @@ export type AuditRow = {
   event: AuditEvent;
   userId: number | null;
   userName: string | null;
+  /** The admin who changed the account, if it was done on the website. */
+  actorName: string | null;
   ip: string;
   /** Two-letter country code (ISO 3166, e.g. "DE") and city, as Cloudflare saw them. */
   country: string | null;
@@ -40,30 +35,8 @@ export type AuditRow = {
 /** Rows older than this are deleted. Long enough to spot a pattern, short enough to stay small. */
 const KEEP_DAYS = 180;
 
-// Created on first use, so no extra setup step. IF NOT EXISTS: safe on every start.
-db.exec(`
-  CREATE TABLE IF NOT EXISTS audit_log (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    at         INTEGER NOT NULL,
-    event      TEXT    NOT NULL,
-    user_id    INTEGER,
-    ip         TEXT    NOT NULL,
-    user_agent TEXT    NOT NULL,
-    detail     TEXT
-  );
-  CREATE INDEX IF NOT EXISTS audit_log_at ON audit_log (at);
-  CREATE INDEX IF NOT EXISTS audit_log_user ON audit_log (user_id, at);
-`);
-// Location columns came later (Dec 2026): add them to older databases once.
-const columns = (db.prepare("SELECT name FROM pragma_table_info('audit_log')").all() as { name: string }[]).map(
-  (c) => c.name,
-);
-if (!columns.includes("country")) db.exec("ALTER TABLE audit_log ADD COLUMN country TEXT");
-if (!columns.includes("city")) db.exec("ALTER TABLE audit_log ADD COLUMN city TEXT");
-
-const insert = db.prepare(
-  "INSERT INTO audit_log (at, event, user_id, ip, country, city, user_agent, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-);
+// Created on first use, so no extra setup step.
+ensureAuditLog();
 
 /**
  * Where a request came from, as Cloudflare saw it: it looks the visitor's IP up
@@ -90,25 +63,28 @@ function utf8(value: string | null) {
 }
 const prune = db.prepare("DELETE FROM audit_log WHERE at < ?");
 
+/** Who is asking, from where and with what: the same for every line of one request. */
+async function visitor() {
+  const h = await headers();
+  return { ip: await clientIp(), userAgent: (h.get("user-agent") ?? "").slice(0, 200), ...location(h) };
+}
+
 /** Write one event. Never throws: a failing log must not break the login. */
 export async function audit(event: AuditEvent, userId: string | number | null = null, detail: string | null = null) {
-  try {
-    const ip = await clientIp();
-    const h = await headers();
-    const ua = (h.get("user-agent") ?? "").slice(0, 200);
-    const { country, city } = location(h);
-    const now = Date.now();
-    insert.run(now, event, userId === null ? null : Number(userId), ip, country, city, ua, detail);
-    if (Math.random() < 0.02) prune.run(now - KEEP_DAYS * 24 * 60 * 60 * 1000);
-  } catch (err) {
-    console.error("audit log write failed:", err);
-  }
+  writeLog({ event, userId, detail, ...(await visitor()) });
+  if (Math.random() < 0.02) prune.run(Date.now() - KEEP_DAYS * 24 * 60 * 60 * 1000);
+}
+
+/** For src/core/server/accounts.ts: writes account changes made by this admin. */
+export async function adminLog(actorId: string | number): Promise<Log> {
+  const from = await visitor();
+  return (event, userId, detail) => writeLog({ event, userId, actorId, detail, ...from });
 }
 
 const SELECT = `
-  SELECT a.id, a.at, a.event, a.user_id AS userId, u.name AS userName,
+  SELECT a.id, a.at, a.event, a.user_id AS userId, u.name AS userName, b.name AS actorName,
          a.ip, a.country, a.city, a.user_agent AS userAgent, a.detail
-  FROM audit_log a LEFT JOIN user u ON u.id = a.user_id`;
+  FROM audit_log a LEFT JOIN user u ON u.id = a.user_id LEFT JOIN user b ON b.id = a.actor_id`;
 // Prepared on first use, not at import: the query joins Better Auth's `user` table, which a
 // fresh database (e.g. `next build` inside Docker) doesn't have until setup has run.
 let pageOf: Statement<[number, number]> | undefined;

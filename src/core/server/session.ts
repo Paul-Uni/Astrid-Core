@@ -10,9 +10,11 @@ import { auth } from "./auth";
  * Read-only: pages can't set cookies, so extending the session (idle timeout)
  * happens in proxy.ts and in keepAlive() instead.
  */
-export const getSession = cache(async () =>
-  auth.api.getSession({ headers: await headers(), query: { disableRefresh: true } }),
-);
+export const getSession = cache(async () => {
+  const session = await auth.api.getSession({ headers: await headers(), query: { disableRefresh: true } });
+  // Locking deletes all sessions. This also catches one that was created in that very moment.
+  return session?.user.lockedAt ? null : session;
+});
 
 /**
  * The real gate. Every /core layout, page and server action calls this

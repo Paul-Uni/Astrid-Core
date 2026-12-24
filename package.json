@@ -17,6 +17,8 @@
     "core:add": "node --env-file-if-exists=.env --import tsx scripts/core-add.ts",
     "core:password": "node --env-file-if-exists=.env --import tsx scripts/core-password.ts",
     "core:role": "node --env-file-if-exists=.env --import tsx scripts/core-role.ts",
+    "core:lock": "node --env-file-if-exists=.env --import tsx scripts/core-lock.ts",
+    "core:unlock": "node --env-file-if-exists=.env --import tsx scripts/core-unlock.ts",
     "core:delete": "node --env-file-if-exists=.env --import tsx scripts/core-delete.ts",
     "core:reset-2fa": "node --env-file-if-exists=.env --import tsx scripts/core-reset-2fa.ts",
     "core:users": "node --env-file-if-exists=.env --import tsx scripts/core-users.ts"

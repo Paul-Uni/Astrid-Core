@@ -1,14 +1,10 @@
 /** Shared helpers for the core:* scripts. */
-import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
 import { getMigrations } from "better-auth/db/migration";
-import { CORE_GROUPS } from "../src/core/modules";
-import { APP_DATA } from "../src/core/server/appData";
+import { accountByName, generatePassword, validName } from "../src/core/server/accounts";
+import { ensureAuditLog, writeLog, type Log } from "../src/core/server/auditLog";
 import { auth, db } from "../src/core/server/auth";
-import { MIN_PASSWORD, findUserIdByPassword, internalEmail } from "../src/core/server/users";
-
-export const ROLES = ["admin", "member"] as const;
-export type Role = (typeof ROLES)[number];
+import { MIN_PASSWORD } from "../src/core/server/users";
 
 /** Create missing tables/columns. Safe to run any number of times. */
 export async function migrate() {
@@ -88,43 +84,6 @@ function keepIdsUnique() {
 }
 
 /**
- * Ask every connected app to delete what it stores about this user. Throws at
- * the first app that doesn't confirm with 204. Repeating it is fine: an app
- * also answers 204 when there's nothing (left) to delete.
- * The request is described in docs/CONNECT-AN-APP.md, "Deleting a user".
- */
-export async function deleteAppData(user: { id: string | number; name: string }) {
-  for (const { label, href, app } of CORE_GROUPS.flatMap((g) => g.items)) {
-    if (!app || !href) continue;
-    const stays = `${user.name} was NOT deleted from the website.`;
-    const host = APP_DATA[href];
-    if (host === null) continue;
-    if (!host) throw new Error(`${label} is missing in src/core/server/appData.ts, so its data would stay. ${stays}`);
-    const secret = process.env.CORE_APP_SECRET;
-    if (!secret) throw new Error(`CORE_APP_SECRET is not set in .env, so ${label} can't be asked to delete its data. ${stays}`);
-
-    let answer: string;
-    try {
-      const res = await fetch(`http://${host}/internal/users/${Number(user.id)}?name=${encodeURIComponent(user.name)}`, {
-        method: "DELETE",
-        headers: { "X-Core-Secret": secret },
-        redirect: "manual",
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (res.status === 204) {
-        console.log(`${label}: data deleted.`);
-        continue;
-      }
-      answer = `it answered ${res.status} instead of 204`;
-    } catch (err) {
-      const cause = (err as { cause?: { code?: string } }).cause?.code;
-      answer = `no answer from ${host}${cause ? ` (${cause})` : ""}. Is ${label} running?`;
-    }
-    throw new Error(`${label} didn't confirm that ${user.name}'s data is deleted: ${answer}\n${stays} Run the command again once ${label} answers.`);
-  }
-}
-
-/**
  * Better Auth's schema check knows that `generateId: "serial"` makes the `user.id`
  * column an integer, but still expects the `userId` columns that point to it
  * (account, session, twoFactor) to be text. It creates them as integer itself,
@@ -137,31 +96,40 @@ function migrationLog(level: string, message: string, ...args: unknown[]) {
   print(`[Better Auth] ${message}`, ...args);
 }
 
-/** Check a user name from the command line: 2–32 letters, digits, - or _. */
-export function checkName(name: string | undefined, usage: string): string {
+/** Read the user name from the command line, or explain the command. */
+export function nameArg(usage: string): string {
+  const name = process.argv[2]?.trim();
   if (!name) throw new Error(`Usage: ${usage}`);
-  if (!/^[a-z0-9_-]{2,32}$/i.test(name)) throw new Error("Name: 2–32 letters, digits, - or _.");
+  if (!validName(name)) throw new Error("Name: 2–32 letters, digits, - or _.");
   return name;
 }
 
-/** The user with this name (case doesn't matter), or null. */
-export async function findUserByName(name: string) {
-  const ctx = await auth.$context;
-  const found = await ctx.internalAdapter.findUserByEmail(internalEmail(name));
-  return found?.user ?? null;
+/** The account named on the command line. Creates missing tables first. */
+export async function accountArg(usage: string) {
+  const name = nameArg(usage);
+  await migrate();
+  const account = accountByName(name);
+  if (!account) throw new Error(`No user called "${name}". See all with: npm run core:users`);
+  return account;
 }
+
+/** Notes an account change in the activity log, with "command line" as its origin. */
+export const log: Log = (event, userId, detail) => {
+  ensureAuditLog();
+  writeLog({ event, userId, detail, ip: "command line" });
+};
 
 /**
  * Ask for a new password: typed twice, hidden. Empty input generates a random
- * one and prints it once. Throws if it's too short, doesn't match, or another
- * user already has it (the password alone decides who you are at login).
+ * one and prints it once. Throws if it's too short or doesn't match. Whether
+ * someone else already has it is checked when it's saved (accounts.ts).
  * `min`: 16 characters, or 8 for a user with 2FA on (minPasswordFor in users.ts).
  */
-export async function askNewPassword(exceptUserId?: string | number, min = MIN_PASSWORD) {
+export async function askNewPassword(min = MIN_PASSWORD) {
   // Ask (Enter = generate one)
   let password = await askHidden(`Password (min ${min} chars, Enter = generate one): `);
   if (!password) {
-    password = randomBytes(18).toString("base64url");
+    password = generatePassword();
     console.log(`Generated password (shown only now, save it): ${password}`);
   } else {
     // Typed passwords: minimum length, then typed a second time
@@ -169,10 +137,6 @@ export async function askNewPassword(exceptUserId?: string | number, min = MIN_P
     if ((await askHidden("Repeat password: ")) !== password) throw new Error("Passwords don't match.");
   }
 
-  // Must not belong to anyone else
-  if (await findUserIdByPassword(password, exceptUserId)) {
-    throw new Error("Another user already has this password. Pick a different one.");
-  }
   return password;
 }
 

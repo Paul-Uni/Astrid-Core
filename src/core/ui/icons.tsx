@@ -20,6 +20,9 @@ const PATHS = {
   // one pixel = one unit, centered in the 24 grid. Drawn with crisp edges (PIXEL below).
   astrid:
     "M10,2h4v1h-4zM9,3h6v1h-6zM8,4h8v1h-8zM7,5h3v1h-3zM14,5h3v1h-3zM6,6h3v1h-3zM15,6h3v1h-3zM6,7h2v1h-2zM16,7h2v1h-2zM6,8h2v1h-2zM16,8h2v1h-2zM5,9h3v1h-3zM16,9h3v1h-3zM4,10h3v1h-3zM17,10h3v1h-3zM4,11h2v1h-2zM11,11h2v1h-2zM18,11h2v1h-2zM4,12h2v1h-2zM11,12h2v1h-2zM18,12h2v1h-2zM3,13h3v1h-3zM18,13h3v1h-3zM2,14h3v1h-3zM9,14h6v1h-6zM19,14h3v1h-3zM2,15h3v1h-3zM8,15h8v1h-8zM19,15h3v1h-3zM2,16h3v1h-3zM8,16h3v1h-3zM13,16h3v1h-3zM19,16h3v1h-3zM2,17h3v1h-3zM8,17h2v1h-2zM14,17h2v1h-2zM19,17h3v1h-3zM3,18h3v1h-3zM8,18h2v1h-2zM14,18h2v1h-2zM18,18h3v1h-3zM4,19h6v1h-6zM14,19h6v1h-6zM5,20h5v1h-5zM14,20h5v1h-5zM6,21h3v1h-3zM15,21h3v1h-3z",
+  // Admin: Material "person", outlined.
+  person:
+    "M12,5.9c1.16,0 2.1,0.94 2.1,2.1s-0.94,2.1-2.1,2.1S9.9,9.16 9.9,8S10.84,5.9 12,5.9M12,14.9c2.97,0 6.1,1.46 6.1,2.1v1.1H5.9V17C5.9,16.36 9.03,14.9 12,14.9M12,4C9.79,4 8,5.79 8,8s1.79,4 4,4s4-1.79 4-4S14.21,4 12,4ZM12,13c-2.67,0-8,1.34-8,4v3h16v-3C20,14.34 14.67,13 12,13Z",
   logout: "M5,21q-0.83,0-1.41-0.59T3,19V5Q3,4.17 3.59,3.59T5,3h7V5H5V19h7v2H5Zm11-4l-1.38-1.45L17.18,13H9V11h8.18L14.63,8.45L16,7l5,5l-5,5Z",
 } as const;
 

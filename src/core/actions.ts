@@ -14,7 +14,7 @@ import { getSession, requireSession } from "@/core/server/session";
  */
 export async function keepAlive() {
   const session = await auth.api.getSession({ headers: await headers() });
-  return Boolean(session);
+  return Boolean(session && !session.user.lockedAt);
 }
 
 export async function signOut() {

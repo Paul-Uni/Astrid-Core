@@ -1,17 +1,17 @@
 /**
  * npm run core:users
  *
- * Lists all users with id, role and whether 2FA is on. Never shows passwords:
- * only their one-way hashes are stored, which can't be turned back into text.
+ * Lists all users with id, role, whether 2FA is on and whether they're locked.
+ * Never shows passwords: only their one-way hashes are stored, which can't be
+ * turned back into text.
  */
-import { auth } from "../src/core/server/auth";
+import { listAccounts } from "../src/core/server/accounts";
 import { migrate, run } from "./lib";
 
 run(async () => {
   // Make sure the tables exist, then load every user
   await migrate();
-  const ctx = await auth.$context;
-  const users = await ctx.internalAdapter.listUsers();
+  const users = listAccounts();
 
   // Empty database: say how to add the first user
   if (!users.length) {
@@ -19,11 +19,8 @@ run(async () => {
     return;
   }
 
-  // One row per user: id, name, role, 2FA on/off
+  // One row per user
   console.table(
-    users.map((u) => {
-      const x = u as typeof u & { role?: string | null; twoFactorEnabled?: boolean | null };
-      return { id: Number(x.id), name: x.name, role: x.role ?? "member", "2fa": x.twoFactorEnabled ? "on" : "off" };
-    }),
+    users.map((u) => ({ id: u.id, name: u.name, role: u.role, "2fa": u.twoFactor ? "on" : "off", status: u.lockedAt ? "locked" : "active" })),
   );
 });

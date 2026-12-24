@@ -22,8 +22,12 @@ browser ──▶ proxy.ts ──▶ (core)/core/layout.tsx ──▶ page.tsx
 | `server/users.ts` | Password-only login: finds the user whose password matches (checks every hash) |
 | `server/session.ts` | `getSession()`, `requireSession()`, `requireAccess(href)`, `clientIp()`: call these in every page and action |
 | `server/rateLimit.ts` | 5 failed logins per IP / 30 overall per 15 min |
+| `server/accounts.ts` | Everything that changes an account (add, password, role, 2FA reset, lock, delete) and its rules. Used by the `core:*` scripts and the Accounts page |
+| `server/stepUp.ts` | Asks a signed-in admin for a 2FA code before a change |
+| `server/auditLog.ts` | The log's table and the function that writes to it, also for the scripts |
 | `server/audit.ts` | Login audit log (SQLite table `audit_log`), shown on `/core/security` |
-| `server/appData.ts` | Which container deletes a user's data in each connected app (for `core:delete`) |
+| `server/appData.ts` | Each connected app's secret, and whether it stores data per user (for deleting accounts) |
+| `admin/` | The Accounts page: list, dialog and the one server action behind it |
 | `server/securityHeaders.ts` | Security headers + the per-request Content Security Policy |
 | `modules.ts` | The sidebar as data + who may see each entry (`allow`: role or user name; default admin-only) |
 | `login/` | The login form (password → code), its server actions, and the check where the login may send you (`next.ts`) |
@@ -39,7 +43,7 @@ The login page also uses a few shared building blocks from `src/orbit` (the butt
 1. **Every page and server action checks first.** `await requireAccess("/core/…")` in pages, `await requireSession()` in actions. The proxy and the sidebar are conveniences, not the lock.
 2. **New pages are admin-only** until you add an `allow` list in `modules.ts`.
 3. **Secrets live in `.env`**, never in code (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CORE_DB_PATH`).
-4. **Users and roles only change on the command line**, never through the website.
+4. **Accounts only change through `server/accounts.ts`**: with a `core:` command, or by an admin on `/core/admin` with a fresh 2FA code.
 
 ## Commands
 
@@ -49,9 +53,11 @@ npm run core:setup                  # create/update the database tables (safe to
 npm run core:add paul admin         # new user (asks for a password, Enter = generate one)
 npm run core:password paul          # new password for a user, signs them out everywhere (min 16 characters, 8 with 2FA on)
 npm run core:role kitty admin       # change a user's role (admin | member)
+npm run core:lock kitty             # lock an account: signed out everywhere, no new logins, apps stop syncing
+npm run core:unlock kitty           # undo that; the user's apps have to be connected again
 npm run core:delete kitty           # delete a user and their data in connected apps (only in Docker, asks for the name again)
 npm run core:reset-2fa paul         # turn 2FA off after a lost phone (asks for the name again and a new password)
-npm run core:users                  # list users: id, name, role, 2FA
+npm run core:users                  # list users: id, name, role, 2FA, locked or not
 ```
 
 ## Add a project to `/core`

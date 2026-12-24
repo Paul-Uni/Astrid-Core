@@ -25,14 +25,26 @@ export const db = new Database(dbPath);
 // WAL: readers don't block the writer. Fine for one process on one disk.
 db.pragma("journal_mode = WAL");
 
+/** Is this account locked? (`SELECT *`: also works before core:setup has added the column.) */
+export function isLocked(userId: string | number) {
+  const user = db.prepare(`SELECT * FROM "user" WHERE id = ?`).get(Number(userId)) as { lockedAt?: number | null } | undefined;
+  return Boolean(user?.lockedAt);
+}
+
 export const auth = betterAuth({
   appName: "Astrid-Core",
   database: db,
   user: {
     additionalFields: {
       // "admin" sees every /core page; "member" only what modules.ts allows.
-      // Set with `npm run core:add <name> admin|member`, never from the browser.
+      // Changed only by src/core/server/accounts.ts (core: commands, Accounts page).
+      // `input: false`: none of Better Auth's own functions accept these from outside.
       role: { type: "string", required: false, defaultValue: "member", input: false },
+      // Locked since (ms), or empty. A locked account can't sign in, see databaseHooks.
+      lockedAt: { type: "number", required: false, input: false },
+      // App logins from before this moment (ms) no longer count. Set by a lock, a
+      // new password and a 2FA reset; the apps ask for it (/internal/app-access).
+      devicesValidFrom: { type: "number", required: false, input: false },
     },
   },
   emailAndPassword: {
@@ -42,6 +54,13 @@ export const auth = betterAuth({
     // Better Auth's own limit, for its endpoints we don't use. Ours, also the
     // shorter one with 2FA on: users.ts.
     minPasswordLength: 16,
+  },
+  // Every session is created through here, with or without a 2FA code, so a
+  // locked account can't get one, not even with a login that's halfway through.
+  databaseHooks: {
+    session: {
+      create: { before: async (session) => (isLocked(session.userId) ? false : undefined) },
+    },
   },
   session: {
     // Idle timeout: a session dies 30 min after its last use. Every request to

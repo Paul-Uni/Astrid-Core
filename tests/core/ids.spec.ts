@@ -50,8 +50,7 @@ test("an old database is converted without losing anything, and ids never come b
     db.exec(`INSERT INTO "plain" SELECT * FROM "user"; DROP TABLE "user"; ALTER TABLE "plain" RENAME TO "user"`);
     db.exec(`INSERT INTO session (expiresAt, token, createdAt, updatedAt, userId) VALUES (1, 't', 1, 1, 2)`);
     db.exec(`INSERT INTO "twoFactor" (secret, backupCodes, userId) VALUES ('s', 'b', 1)`);
-    db.exec(`CREATE TABLE audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, event TEXT, user_id INTEGER, ip TEXT, user_agent TEXT, detail TEXT)`);
-    db.exec(`INSERT INTO audit_log (at, event, user_id) VALUES (1, 'login', 7)`);
+    db.exec(`INSERT INTO audit_log (at, event, user_id, ip, user_agent) VALUES (1, 'login', 7, '', '')`);
     expect((db.prepare(`SELECT sql FROM sqlite_master WHERE name = 'user'`).get() as { sql: string }).sql).not.toMatch(/autoincrement/i);
   });
   const snapshot = () =>

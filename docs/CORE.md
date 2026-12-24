@@ -64,7 +64,7 @@ Lifetime: **30-minute idle timeout.** Each use of `/core` pushes the expiry 30 m
 **Why Better Auth (`src/core/server/auth.ts`)?** Hashing, token generation, cookie signing and TOTP are classic places for subtle bugs. Better Auth is a maintained open-source library for exactly that, and it stores everything in *our* database (no third-party login service). What we write ourselves is the readable part: the login flow, the rate limit, the route protection.
 - *Alternatives:* Auth.js (mostly about "Sign in with Google/GitHub"), Lucia (no longer a library, now a tutorial), fully hand-written (great to learn, risky to run), Cloudflare Access (works, but you'd log in on Cloudflare's page instead of your own lock screen).
 
-**Why no sign-up?** `disableSignUp: true`. Accounts are created on the command line by `npm run core:add <name>`, so there's no registration form to attack.
+**Why no sign-up?** `disableSignUp: true`. Accounts are created by an admin, with `npm run core:add <name>` or on the Accounts page (section 7), so there's no registration form to attack.
 
 ### Password-only, several users (`src/core/server/users.ts`)
 
@@ -73,7 +73,7 @@ The login has no username field: **the password decides who you are.**
 - Cost: one scrypt check per user per login, a few ms each. Fine for a handful of accounts.
 - **Passwords can't be read back.** Only the one-way hash is stored, so not even you (with the database file) can see a password. If someone forgets theirs, set a new one with `core:password <name>` (Enter generates one and shows it once).
 - User **names are unique** too, ignoring upper/lower case (a unique index on `user.name`, created by the scripts). The `core:` scripts find users by name.
-- Passwords must be **unique**. `core:add` and `core:password` refuse a password that already belongs to someone else. That message only ever appears on your terminal, never on the site.
+- Passwords must be **unique**. `core:add` and `core:password` refuse a password that already belongs to someone else. That message appears on your terminal and, for an admin who entered a 2FA code, on the Accounts page. Never at the login.
 - Trade-off: a guessed password can now hit *any* user, so with 5 users guessing is ~5× easier. Covered by the rate limit and the minimum length.
 - **Minimum length: 16 characters, or 8 once the user has 2FA on.** Without 2FA the password is the only lock, so it has to be long. With 2FA, a guessed password still needs the code from the phone, so a shorter one is OK. New accounts have no 2FA yet and start with 16; after turning it on, set a shorter one with `core:password <name>`.
   - *Exception to know about:* on a device you trusted, the password alone is enough for 30 days. A short password is the only lock there, so only trust your own devices.
@@ -161,16 +161,36 @@ npm run core:setup                  # create/update the database tables (safe to
 npm run core:add paul admin         # new user (asks for a password, Enter = generate one)
 npm run core:password paul          # new password for a user, signs them out everywhere (min 16 characters, 8 with 2FA on)
 npm run core:role kitty admin       # change a user's role (admin | member)
+npm run core:lock kitty             # lock an account: signed out everywhere, no new logins, apps stop syncing
+npm run core:unlock kitty           # undo that; the user's apps have to be connected again
 npm run core:delete kitty           # delete a user and their data in connected apps (only in Docker, asks for the name again)
 npm run core:reset-2fa paul         # turn 2FA off after a lost phone (asks for the name again and a new password)
-npm run core:users                  # list users: id, name, role, 2FA
+npm run core:users                  # list users: id, name, role, 2FA, locked or not
 ```
 
 Why no dashes (`--role`)? npm reads options that start with `-` itself before the script sees them, so plain words are passed through more reliably.
 
-**`core:delete` also deletes the user's data in the connected apps.** Tracker has its own database, so the script asks Tracker to do it, and deletes the account only after Tracker has confirmed. No answer, or the wrong one: the account stays, the script says why, and you can run it again. Better a user too many than data nobody can find any more. It only works in Docker (`docker compose run --rm setup npm run core:delete kitty`), because the apps can't be reached from outside. The exact request: [`CONNECT-AN-APP.md`](CONNECT-AN-APP.md#deleting-a-user).
+**`core:delete` also deletes the user's data in the connected apps.** Tracker has its own database, so the script asks Tracker to do it, and deletes the account only after Tracker has confirmed. No answer, or the wrong one: the account stays, the script says why, and you can run it again. Better a user too many than data nobody can find any more. It only works in Docker (`docker compose run --rm setup npm run core:delete kitty`), and while the website is running, because the request goes through its Caddy (port 8081, below). The exact request: [`CONNECT-AN-APP.md`](CONNECT-AN-APP.md#deleting-a-user).
 
-The role can only be changed from the command line, never from the browser (`input: false` in auth.ts).
+### Accounts page (`/core/admin`) and the shared rules
+
+Admins can do the same in the browser, under **Admin → Accounts**. Both ways call the same functions in `src/core/server/accounts.ts`, so the rules can't drift apart. The page's own code is in `src/core/admin/`.
+
+- **Every change needs a code from your authenticator app** (`src/core/server/stepUp.ts`). Someone who gets hold of an open session, or a connected app that misbehaves (it shares the website's address), can then look but not change anything. So an admin without 2FA only sees the list. After 5 wrong codes in 15 minutes it stops: Better Auth only counts wrong codes during a login, so we count them here. The same code works again until it runs out, so two quick changes don't make you wait.
+- **One action for all changes** (`changeAccount`), so none can miss a check: signed in and admin, code, then the rules. What the page hides is only hidden; the server doesn't trust anything in the form.
+- **The last admin who can sign in** can't be locked, demoted or deleted, here or on the command line.
+- **Your own account:** a new password and a 2FA reset work and sign you out. Lock, role and delete don't: another admin or the command line does that.
+- **Generated passwords** are shown once and stored nowhere, not in the log either.
+- **`core:setup` is not on the page.** It prepares the database for a new version, so it has to run *before* that version starts.
+- Locked out completely (lost phone, no other admin)? The commands always work, they need no login.
+
+**What a lock does** (`lockAccount`): it marks the account (`user.lockedAt`), and deletes its sessions, trusted devices and half-finished logins, all in one transaction. From then on no session can be created for it: the check sits in `databaseHooks` in `auth.ts`, the one place every login passes, also one that's waiting for its 2FA code. The login says "Access denied." like for a wrong password; the log says `account locked`.
+
+**Connected apps after a lock.** Tracker on the desktop has its own login and doesn't pass the gate, so it asks the website whether the account may still use it, at most once a minute (`src/app/internal/app-access/`). An app that's offline finds out when it's back online. The answer also holds a time, `devicesValidFrom`: app logins from before it don't count any more. A lock, a new password and a 2FA reset set it to now, so afterwards the app has to be connected again. The request: [`CONNECT-AN-APP.md`](CONNECT-AN-APP.md#may-this-account-still-use-the-app).
+
+**The internal door (Caddy, port 8081).** Website and apps talk to each other through a second port of Caddy that only containers can reach. *Why not put the website on the apps' network?* Then every app could reach it past Caddy and fake the visitor's address, which the login's rate limit relies on. Caddy is on both networks anyway and passes on exactly two requests per app. The caller has to send the app's secret itself.
+
+Better Auth itself accepts none of these fields from outside (`input: false` in auth.ts).
 
 **Two checks again:** the layout only *shows* the links you may use (`groupsFor`). The real check is `requireAccess("/core/...")` at the top of every page: no access → **404**, the same answer as for a page that doesn't exist, so a member can't even tell which admin pages exist.
 
@@ -200,7 +220,7 @@ A whole database in **one file**, no database server. Tables (created by `npm ru
 | `BETTER_AUTH_SECRET` | Key that signs cookies and encrypts the 2FA secret. `openssl rand -base64 32`. Changing it signs everyone out and breaks stored 2FA |
 | `BETTER_AUTH_URL` | The site's public address |
 | `CORE_DB_PATH` | Where the SQLite file lives |
-| `CORE_APP_SECRET` | Shared between Caddy, the `setup` container and Tracker, so Tracker knows a request came through the login gate or from `core:delete` ([`TRACKER.md`](TRACKER.md)). Tracker's own `.env` has the same value. `openssl rand -base64 32` |
+| `CORE_APP_SECRET` | Tracker's secret, shared between website, Caddy and Tracker, so each side knows who is asking. A second app gets its own ([`TRACKER.md`](TRACKER.md)). Tracker's own `.env` has the same value. `openssl rand -base64 32` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Pi only (phase 3) |
 
 `.env` is gitignored; `.env.example` documents it. Never paste real values into code, commits or chats.
@@ -290,11 +310,13 @@ A table `audit_log` in the same SQLite file. One row per event: time, event, use
 | --- | --- |
 | `login` | Fully signed in. Detail: `password only`, `trusted device`, `totp`, `backup code`, `device trusted` |
 | `password_ok` | Right password, waiting for the 2FA code |
-| `password_fail` | Wrong password (no user, because a wrong password belongs to nobody) |
+| `password_fail` | Wrong password (no user, because a wrong password belongs to nobody), or the right one of a locked account (`account locked`) |
 | `code_fail` | Wrong 2FA or backup code |
 | `locked_out` | The rate limit stopped an attempt |
 | `logout`, `2fa_on` | Signing out, turning 2FA on |
-| `2fa_reset` | 2FA turned off with `core:reset-2fa` on the command line |
+| `2fa_reset` | 2FA turned off by an admin or with `core:reset-2fa` |
+| `account_add`, `_password`, `_role`, `_lock`, `_unlock`, `_delete` | An account was changed. `by <name>` = the admin who did it on the Accounts page; "command line" = a `core:` command |
+| `account_delete_failed` | A connected app didn't confirm, so the account stayed |
 
 - **Shown on `/core/security`, to admins only** (Paul, Dec 2026). It lists every account's logins and failed attempts, so you can spot someone guessing; members don't see the panel. 15 rows per page, newest first (`← newer` / `older →`, the page number is in the address: `?page=2`).
 - **Location, "Deutschland, Frankfurt am Main".** Where does it come from? Not from a lookup service we call: Cloudflare already knows roughly where each visitor's IP is (it has its own IP-location database) and can pass that along as request headers. `cf-ipcountry` (a two-letter code like `DE`) comes with IP geolocation, which is on by default. The city (`cf-ipcity`) needs one switch in the Cloudflare dashboard: **Rules → Settings → Managed Transforms → "Add visitor location headers"**. The app stores the country code and city when the event happens (an IP's location can change later), and the page turns the code into the German name with the browser-standard `Intl.DisplayNames` (`DE` → `Deutschland`). Why this way: no extra account or database file to keep updated, no data sent anywhere new, and only country + city are kept (Cloudflare also offers coordinates and postal code; we ignore them). IP locations are approximate: a mobile network or VPN can show a city far away. On `npm run dev` there is no Cloudflare in front, so the column shows `-`.
@@ -325,9 +347,11 @@ What the 15 tests in `gate.spec.ts` check, in order:
 14. `core:reset-2fa` refuses a short password. With a long one it turns 2FA off: the new password alone gets in, the old one doesn't, and the log shows the reset.
 15. Too many failures lock the login, even for the right password.
 
+`admin.spec.ts` checks the Accounts page and the lock, with its own users: members get a 404 and can't send an admin's request themselves, a wrong code changes nothing and five stop it, a lock ends open sessions and half-finished logins, the last admin is protected, a failed deletion in an app keeps the account, and only the right secret gets an answer about an account.
+
 Two more files need no website: `next.spec.ts` (which addresses the login accepts) and `ids.spec.ts` (an old database is converted without losing anything, ids never come back, `core:delete` keeps the account when an app doesn't answer).
 
-Run it on Windows: `npm run test:core`. To test the Docker container instead, start it, add the two test users, and run `CORE_TEST_URL=http://localhost:3000 npx playwright test -c tests/core`.
+Run it on Windows: `npm run test:core`. Two runs side by side need different ports: `CORE_TEST_PORT=3101`. To test the Docker container instead, start it, add the two test users, and run `CORE_TEST_URL=http://localhost:3000 npx playwright test -c tests/core`.
 
 ---
 
